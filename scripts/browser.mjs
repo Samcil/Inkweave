@@ -56,9 +56,11 @@ try {
       }
     }
     const view = new MarkdownView();
+    window.view = view;
     window.files = { [view.file.path]: "# Practice" };
     const app = {
       workspace: {
+        getActiveViewOfType: () => view,
         on() {},
         onLayoutReady(f) {
           f();
@@ -71,7 +73,12 @@ try {
       vault: {
         read: (f) => files[f.path],
         getAbstractFileByPath: () => true,
-        getFileByPath: (path) => (Object.hasOwn(files, path) ? { path } : null),
+        getFileByPath: (path) =>
+          path === view.file.path
+            ? view.file
+            : Object.hasOwn(files, path)
+              ? { path }
+              : null,
         create: (path, v) => (files[path] = v),
         process: (f, edit) => (files[f.path] = edit(files[f.path])),
       },
@@ -79,7 +86,16 @@ try {
     class Plugin {
       app = app;
       registerEvent() {}
-      addCommand() {}
+      commands = {};
+      addCommand({ id, callback }) {
+        this.commands[id] = callback;
+      }
+      registerDomEvent(el, event, cb) {
+        el.addEventListener(event, cb);
+      }
+      registerMarkdownCodeBlockProcessor(language, processor) {
+        this[language] = processor;
+      }
       addSettingTab() {}
       addRibbonIcon() {}
       loadData() {
@@ -109,11 +125,16 @@ try {
     window.require = () => ({
       Plugin,
       MarkdownView,
+      MarkdownRenderChild: class {
+        constructor(el) {
+          this.containerEl = el;
+        }
+      },
       Modal,
       PluginSettingTab: class {},
       Notice: class {
         constructor(text) {
-          throw Error(text);
+          if (!text.startsWith("Ink ready")) throw Error(text);
         }
       },
       FuzzySuggestModal: class {
@@ -134,7 +155,7 @@ try {
   });
   const tap = (label) =>
     page.getByRole("button", { name: label, exact: true }).click();
-  await tap("Write or edit ink");
+  await page.evaluate(() => plugin.commands.write());
   const canvas = page.locator("canvas").last();
   const button = (name) => page.getByRole("button", { name, exact: true });
   const tooltip = page.getByRole("tooltip");
@@ -255,17 +276,130 @@ try {
   assert.equal(data.strokes[0].points[0].y, 300);
   assert.equal(data.strokes[2].style.kind, "highlighter");
   assert.match(files["Calculus practice.md"], /\[\[Power rule\]\]/);
-  await tap("Write or edit ink");
+  await page.evaluate(() => plugin.commands.write());
   await tap("Linked equations");
   await tap("Equation 1");
   await tap("Deselect");
   await tap("Save & close");
   await canvas.waitFor({ state: "detached" });
+  // Convert the existing preview once, then exercise the Markdown processor
+  // in a transformed container like a zoomed Canvas card.
+  await tap("Write here");
+  await page.evaluate(() => {
+    window.renderInk = () => {
+      const md = files[view.file.path];
+      const source = md
+        .split("`".repeat(3) + "inkweave\n")[1]
+        .split("`".repeat(3))[0];
+      const host = view.containerEl.createDiv("card");
+      host.style.cssText =
+        "width:760px;transform:scale(.82);transform-origin:top left;";
+      plugin.inkweave(source, host, {
+        sourcePath: view.file.path,
+        addChild(child) {
+          window.blockChild = child;
+          child.onload();
+        },
+      });
+    };
+    renderInk();
+  });
+  await canvas.waitFor();
+  assert.equal(await page.locator(".modal").count(), 0);
+  assert.equal(await button("Write here").count(), 0);
+  await tap("Tour");
+  await tap("Next");
+  await tap("End tour");
+  await canvas.dispatchEvent("pointermove", { pointerType: "pen", buttons: 0 });
+  const signal = page.locator(".iw-signal");
+  assert.equal(await signal.innerText(), "Pen detected");
+  await canvas.dispatchEvent("pointerdown", {
+    pointerType: "pen",
+    button: 2,
+    buttons: 2,
+    pressure: 0,
+  });
+  assert.equal(await signal.innerText(), "Button held · Eraser");
+  await canvas.dispatchEvent("pointerup", {
+    pointerType: "pen",
+    button: 2,
+    buttons: 0,
+  });
+  assert.equal(await signal.innerText(), "Button released");
+  assert.equal(await button("Pen").getAttribute("aria-pressed"), "true");
+  const saved = () =>
+    page
+      .locator(".iw-sync")
+      .filter({ hasText: /^Saved$/ })
+      .waitFor();
+  const countInk = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(files[Object.keys(files).find((k) => k.endsWith(".json"))])
+          .strokes.length,
+    );
+  await drag([
+    [100, 700],
+    [450, 700],
+  ]);
+  await saved();
+  assert.equal(await countInk(), 5);
+  // Simulate a barrel press in hover, then an eraser sweep cutting one
+  // continuous stroke, and release in contact. Synthetic pointers do not
+  // have a browser capture target. Real mouse capture is exercised above.
+  await canvas.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const pointer = (type, button, buttons, x, y) =>
+      el.dispatchEvent(
+        new PointerEvent(type, {
+          pointerType: "pen",
+          pointerId: 19,
+          button,
+          buttons,
+          pressure: buttons & 1 ? 0.5 : 0,
+          clientX: rect.x + (x * rect.width) / 1200,
+          clientY: rect.y + (y * rect.height) / 800,
+        }),
+      );
+    el.setPointerCapture = () => {};
+    try {
+      pointer("pointerdown", 2, 2, 260, 660);
+      pointer("pointermove", 0, 3, 260, 670);
+      pointer("pointermove", -1, 3, 260, 730);
+      pointer("pointermove", 2, 1, 260, 740);
+      pointer("pointermove", -1, 1, 320, 740);
+      pointer("pointerup", 0, 0, 320, 740);
+    } finally {
+      delete el.setPointerCapture;
+    }
+  });
+  await tap("Save");
+  await saved();
+  assert.equal(await countInk(), 7);
+  assert.equal(await signal.innerText(), "Button released");
+  await tap("Undo");
+  await tap("Undo");
+  await tap("Undo");
+  await tap("Save");
+  await saved();
+  assert.equal(await countInk(), 4);
+  await tap("Redo");
+  await page.evaluate(() => blockChild.onunload());
+  await canvas.waitFor({ state: "detached" });
+  assert.equal(await countInk(), 5);
+  await page.evaluate(() => renderInk());
+  await canvas.waitFor();
+  assert.ok(await button("Undo").isDisabled());
+  await tap("Linked equations");
+  await tap("Equation 1");
+  await tap("Deselect");
+  await page.evaluate(() => blockChild.onunload());
+  assert.equal(await page.locator("canvas").count(), 0);
   await page.evaluate(() => plugin.onunload());
   assert.equal(await page.locator(".iw-write").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    "Chromium: tour, hints, touch, keyboard, write, erase, undo/redo, select, duplicate, delete, move, link, highlight, draw shape, save, reopen and unload passed.",
+    "Chromium: inline migration, pen signal, scaled card, autosave, tour, hints, touch, keyboard, write, erase, undo/redo, select, duplicate, delete, move, link, highlight, draw shape, save, reopen and unload passed.",
   );
 } finally {
   await browser.close();

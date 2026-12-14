@@ -139,3 +139,46 @@ test("edited or repeated block IDs are not removed automatically", () => {
   assert.throws(() => unlink(md.trim() + " my edits"), /Edited/);
   assert.throws(() => unlink(md + "My own line " + block(region.id)), /Edited/);
 });
+
+test("Write here creates a stable inline block and later strokes leave the note alone", async () => {
+  const { store, note, files, writes, open } = fixture();
+  const book = new Notebook(await store.load());
+  await store.save(book.page, true);
+  const md = files.get(note.path)!;
+  assert.ok(
+    md.includes(
+      "\r\n```inkweave\r\n![[Inkweave/iw-page-" +
+        book.page.id +
+        ".svg]]\r\n```\r\n",
+    ),
+  );
+  assert.equal(board(md), book.page.id);
+  writes.length = 0;
+  book.apply(pen(), [{ x: 3, y: 4, p: 0.8 }]);
+  await store.save(book.page);
+  await store.save(book.page, true);
+  assert.ok(!writes.includes(note.path));
+  assert.deepEqual(await open().load(), book.page);
+});
+
+test("conversion preserves existing preview, links and ink, and rejects mixed prose or sample code", async () => {
+  const { store, note, files, writes, open, book, preview } = fixture();
+  await store.save(book.page);
+  const base = files.get(note.path)!;
+  const embed = "![[" + preview + "]]";
+  for (const replacement of ["Inline " + embed, "```md\n" + embed + "\n```"]) {
+    const md = base.replace(embed, replacement);
+    files.set(note.path, md);
+    await assert.rejects(store.save(book.page, true), /own line|code sample/);
+    assert.equal(files.get(note.path), md);
+  }
+  files.set(note.path, base);
+  writes.length = 0;
+  await store.save(book.page, true);
+  assert.deepEqual(writes, [note.path]);
+  assert.equal(
+    files.get(note.path),
+    base.replace(embed, "```inkweave\r\n" + embed + "\r\n```"),
+  );
+  assert.deepEqual(await open().load(), book.page);
+});

@@ -1,4 +1,4 @@
-# Inkweave 0.2 architecture
+# Inkweave 0.3 architecture
 
 The host loads a small CommonJS bundle built from strict TypeScript. Pointer Events, Canvas 2D and DOM controls are available in Obsidian's WebView. Only the host integration imports Obsidian at runtime. The model and geometry can run under Node with no DOM. No network service, native bridge or runtime UI framework is required.
 
@@ -6,7 +6,7 @@ The host loads a small CommonJS bundle built from strict TypeScript. Pointer Eve
 
 | Module | Responsibility |
 | --- | --- |
-| main, pad | Obsidian lifecycle, note launchers, picker, commands and save flow |
+| main, inline, pad | Obsidian lifecycle, note launchers, picker, commands and save flow |
 | toolbar, preferences | Tablet controls, typed actions, defaults and validated settings |
 | input | Pointer capture, pressure, coalesced events, temporary eraser and cancellation |
 | surface | Coordinate gesture previews, selection handles and commits |
@@ -17,9 +17,15 @@ The host loads a small CommonJS bundle built from strict TypeScript. Pointer Eve
 
 A tool receives strokes and a sampled path and returns strokes plus an optional selection. Return the existing array on a miss. Stroke objects and point arrays are immutable once committed. Bounds caching, incremental redraw and linked preview invalidation depend on this invariant. Movement preserves IDs. Duplication and split fragments get fresh IDs. The notebook rejects deletion of a linked stroke until it is unlinked.
 
+## Inline notes and native Canvas
+
+The `inkweave` Markdown code block contains a page SVG reference. Obsidian calls the registered block processor in rendered Markdown. A MarkdownRenderChild owns the surface and cleans it up on unload. Inline notes and the original modal share the same editor. A file card on a native Canvas can render that note, subject to the host allowing interactive blocks. The public [JSON Canvas format](https://jsoncanvas.org/spec/1.0/) supports file, text, link and group nodes. Inkweave does not patch private Canvas methods or rewrite board coordinates.
+
+Inline views of the same note share a Notebook and a serialized save loop keyed by the vault file. A page change schedules a save after 850 ms of inactivity. Explicit Save, hiding the document and unloading the last view also request a flush. A save tracks the page snapshot that reached storage and checks again for intervening edits. The JSON and SVG assets update separately. Normal writing leaves Markdown untouched. Converting an old preview and adding or removing equation links can change the note. Wait for Saved before closing the app.
+
 ## Drawing cost
 
-The pointer adapter samples in page coordinates. A frame callback coalesces preview requests. A separate transparent canvas shows the current gesture. Ordinary pen commits append one stroke to the base canvas. Eraser previews process the newest sweep, clip the repaint to affected bounds and redraw intersecting neighbours. Pen-up commits a single operation over the full gesture for undo. Shape recognition runs at pen-up. Vault writes and SVG generation happen on close.
+The pointer adapter samples in page coordinates. A frame callback coalesces preview requests. A separate transparent canvas shows the current gesture. Ordinary pen commits append one stroke to the base canvas. Eraser previews process the newest sweep, clip the repaint to affected bounds and redraw intersecting neighbours. Pen-up commits a single operation over the full gesture for undo. Shape recognition runs at pen-up. The legacy modal writes on close. Inline SVG generation runs during autosave and still uses the main thread.
 
 Run `npm run bench` to measure 500 strokes of 50 points each. The fixture uses a warm cache and records 50 samples after warmup. One Linux x64 Node 24 run measured the following times in milliseconds.
 
@@ -42,4 +48,4 @@ These measurements exclude browser painting, device input and disk I/O. The fixt
 
 ## Further modules
 
-The editor remains a single fixed sheet. Multi-page and inline editing, PDF annotation with intact document structure, searchable handwriting, formula recognition, graphing and media capture are separate future work. A new document mode should preserve source identity and page order. Keep recognition optional and outside the pointer path.
+The editor remains a single fixed sheet. Multi-page editing, PDF annotation with intact document structure, searchable handwriting, formula recognition, graphing and media capture are separate future work. A new document mode should preserve source identity and page order. Keep recognition optional and outside the pointer path.

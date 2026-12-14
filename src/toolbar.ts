@@ -347,7 +347,7 @@ export function toolbar(
   links.append(count);
   button(
     right,
-    "Save & close",
+    root.closest(".iw-inline") ? "Save" : "Save & close",
     "check",
     () => perform("save"),
     "Save",

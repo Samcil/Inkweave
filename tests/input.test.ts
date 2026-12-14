@@ -24,6 +24,7 @@ function setup(allowEraser = true) {
   } as unknown as HTMLCanvasElement;
   const strokes: { tool: Tool; path: Point[] }[] = [];
   const previews: number[] = [];
+  const signals: boolean[] = [];
   const hovers: (string | null)[] = [];
   const eraser = { ...tools[2], name: "precision" };
   let cancelled = 0;
@@ -35,6 +36,7 @@ function setup(allowEraser = true) {
     () => cancelled++,
     {
       eraser: () => eraser,
+      signal: (active) => signals.push(active),
       hover: (tool, p) => hovers.push(p ? tool.name : null),
       preview: (_, path) => previews.push(path.length),
       start: (tool, p) => (p.x === 100 ? tools[1] : tool),
@@ -67,6 +69,7 @@ function setup(allowEraser = true) {
     cleanup,
     strokes,
     previews,
+    signals,
     hovers,
     eraser,
     captures,
@@ -163,4 +166,85 @@ test("a cancelled barrel gesture cannot restart from stale motion", () => {
   move({ buttons: 3 });
   up();
   assert.deepEqual(strokes, []);
+});
+
+test("pen signal fires once per transition, including hover and leaving the page", () => {
+  const { canvas, event, move, down, up, signals } = setup();
+  canvas.onpointerenter!(event({ buttons: 0, pressure: 0 }));
+  move({ buttons: 0, pressure: 0 });
+  down();
+  up();
+  canvas.onlostpointercapture!(event({ buttons: 0 }));
+  move({ buttons: 0 });
+  down({ button: 2, buttons: 2, pressure: 0 });
+  move({ buttons: 3 });
+  move({ buttons: 3 });
+  move({ buttons: 2, pressure: 0 });
+  canvas.onpointerleave!(event({ buttons: 2 }));
+  assert.deepEqual(signals, [false, true, false]);
+  move({ buttons: 0 });
+  assert.deepEqual(signals, [false, true, false, false]);
+});
+
+test("no pressure support can give 0.5 for barrel hover without contact", () => {
+  const { down, move, up, strokes, signals } = setup();
+  down({ button: 2, buttons: 2, pressure: 0.5 });
+  move({ buttons: 2, pressure: 0.5, clientX: 180 });
+  up({ button: 2 });
+  assert.equal(strokes.length, 0);
+  assert.deepEqual(signals, [true, false]);
+});
+
+test("entering with barrel held supports repeated taps and release in contact", () => {
+  const { canvas, event, move, up, eraser, strokes, signals } = setup();
+  canvas.onpointerenter!(event({ buttons: 2, pressure: 0 }));
+  move({ buttons: 3 });
+  move({ buttons: 2, pressure: 0.5 });
+  move({ buttons: 3, clientX: 140 });
+  move({ button: 2, buttons: 1, clientX: 141 });
+  move({ buttons: 1, clientX: 145 });
+  up({ clientX: 145 });
+  assert.deepEqual(
+    strokes.map((s) => s.tool),
+    [eraser, eraser, tools[0]],
+  );
+  assert.deepEqual(signals, [true, false]);
+});
+
+test("touch cancellation never releases the pen, pen cancellation and disposal do", () => {
+  const { canvas, event, down, cleanup, signals } = setup();
+  down({ button: 5, buttons: 32 });
+  canvas.onpointercancel!(event({ pointerType: "touch", pointerId: 21 }));
+  assert.deepEqual(signals, [true]);
+  canvas.onpointercancel!(event());
+  down({ button: 5, buttons: 32 });
+  cleanup();
+  assert.deepEqual(signals, [true, false, true, false]);
+});
+
+test("return to hover with no buttons ends an erase before any hover motion", () => {
+  const { down, move, up, strokes, signals } = setup();
+  down({ button: 5, buttons: 32 });
+  move({ buttons: 0, pressure: 0, clientX: 255 });
+  move({ buttons: 0, pressure: 0, clientX: 256 });
+  up({ clientX: 256 });
+  assert.deepEqual(
+    strokes[0].path.map((p) => p.x),
+    [40],
+  );
+  assert.deepEqual(signals, [true, false]);
+});
+
+test("pen leaving mid-contact without pointerup cannot strand eraser mode", () => {
+  const { canvas, event, down, up, move, strokes, signals } = setup();
+  down({ button: 5, buttons: 32 });
+  canvas.onpointerleave!(event({ buttons: 32 }));
+  move({ buttons: 32 });
+  assert.deepEqual(signals, [true, false]);
+  down();
+  up();
+  assert.deepEqual(
+    strokes.map((s) => s.tool),
+    [tools[0]],
+  );
 });

@@ -2,6 +2,8 @@ import { Point, Tool, strokeEraser, width, height } from "./model";
 
 export interface PointerOptions {
   eraser?: () => Tool;
+  /** First pen event and button state transitions, independently of the active tool. */
+  signal?: (barrel: boolean) => void;
   /** The live path is append-only. A finished path is never reused. */
   preview?: (tool: Tool, path: Point[]) => void;
   hover?: (tool: Tool, point: Point | null) => void;
@@ -29,16 +31,22 @@ function position(ev: PointerEvent, rect: DOMRect, fallback = 0.5): Point {
   };
 }
 
-// Pointer Events reports barrel and inverted tip as bits 1 and 5.
+// https://www.w3.org/TR/pointerevents3/#chorded-button-interactions
+const tip = 1,
+  barrel = 2,
+  inverted = 32;
 // button describes the transition (including release), buttons the current state.
 function shortcut(ev: PointerEvent, down = false) {
   return (
     ev.pointerType === "pen" &&
-    (!!(ev.buttons & 34) || (down && (ev.button === 2 || ev.button === 5)))
+    (!!(ev.buttons & (barrel | inverted)) ||
+      (down && (ev.button === 2 || ev.button === 5)))
   );
 }
-function hoveringWithBarrel(ev: PointerEvent) {
-  return ev.pointerType === "pen" && ev.buttons === 2 && ev.pressure === 0;
+// Even in mid-air a pressed button may report pressure 0.5 when the
+// platform supplies no pressure data. Never infer contact from pressure.
+function hasContact(ev: PointerEvent) {
+  return !!(ev.buttons & (tip | inverted));
 }
 
 export function bind(
@@ -52,6 +60,17 @@ export function bind(
   let gesture: Gesture | undefined;
   let cursor: Tool | undefined;
   let barrelHover: number | undefined;
+  let lastSignal: boolean | undefined;
+  function signal(value: boolean) {
+    if (lastSignal === value) return;
+    lastSignal = value;
+    options.signal?.(value);
+  }
+  function resetPen() {
+    barrelHover = undefined;
+    if (lastSignal) signal(false);
+    lastSignal = undefined;
+  }
   const resolve = (temporary: boolean) =>
     temporary ? (options.eraser?.() ?? strokeEraser) : active();
 
@@ -59,10 +78,11 @@ export function bind(
     if (cursor) options.hover?.(cursor, null);
     cursor = undefined;
   }
-  function hover(e: PointerEvent) {
-    if (hoveringWithBarrel(e)) barrelHover = e.pointerId;
-    if (!options.hover || e.pointerType === "touch") return;
-    const tool = resolve(shortcut(e));
+  function hover(e: PointerEvent, temporary: boolean) {
+    if (e.pointerType === "pen")
+      barrelHover = temporary ? e.pointerId : undefined;
+    if (!options.hover) return;
+    const tool = resolve(temporary);
     if (!enabled(tool)) return clearHover();
     cursor = tool;
     options.hover(tool, position(e, canvas.getBoundingClientRect()));
@@ -113,38 +133,44 @@ export function bind(
   canvas.onpointerdown = (e) => {
     if (gesture || e.pointerType === "touch") return;
     const temporary = shortcut(e, true);
+    if (e.pointerType === "pen") signal(temporary);
     if (e.button !== 0 && !temporary) return;
     e.preventDefault();
-    if (hoveringWithBarrel(e)) return hover(e);
+    if (temporary && !hasContact(e) && e.button !== 5) return hover(e, true);
     begin(e, temporary);
   };
+  canvas.onpointerenter = (e) => {
+    if (!gesture && e.pointerType === "pen") {
+      const temporary = shortcut(e);
+      signal(temporary);
+      if (!hasContact(e)) hover(e, temporary);
+    }
+  };
   canvas.onpointermove = (e) => {
-    if (e.pointerType === "touch") return;
+    if (e.pointerType === "touch" || (gesture && gesture.id !== e.pointerId))
+      return;
+    const temporary = shortcut(e);
+    // Ignore contact samples after cancellation or a drag initiated elsewhere.
+    if (
+      !gesture &&
+      hasContact(e) &&
+      !(barrelHover === e.pointerId && temporary)
+    )
+      return;
+    if (e.pointerType === "pen") signal(temporary);
     if (!gesture) {
       // Pressing the barrel in the air can turn the subsequent tip contact
       // into a chorded pointermove instead of a second pointerdown.
-      if (
-        barrelHover === e.pointerId &&
-        shortcut(e) &&
-        (e.buttons & 1 || e.pressure > 0)
-      )
-        begin(e, true);
-      else hover(e);
+      if (hasContact(e)) begin(e, true);
+      else hover(e, temporary);
       return;
     }
-    if (gesture.id !== e.pointerId) return;
-    if (hoveringWithBarrel(e)) {
+    if (e.pointerType === "pen" && e.buttons !== undefined && !hasContact(e)) {
       commit();
-      hover(e);
+      hover(e, temporary);
       return;
     }
-    if (
-      e.pointerType === "pen" &&
-      e.buttons &&
-      shortcut(e) !== gesture.shortcut
-    ) {
-      const temporary = shortcut(e);
-      if (!enabled(resolve(temporary))) return;
+    if (e.pointerType === "pen" && temporary !== gesture.shortcut) {
       commit();
       begin(e, temporary, !temporary);
       return;
@@ -152,33 +178,50 @@ export function bind(
     append(gesture, e, true);
   };
   canvas.onpointerup = (e) => {
-    if (barrelHover === e.pointerId) barrelHover = undefined;
-    if (gesture?.id === e.pointerId) {
+    if (e.pointerType === "touch" || (gesture && gesture.id !== e.pointerId))
+      return;
+    if (e.pointerType === "pen") {
+      barrelHover = undefined;
+      signal(false);
+    }
+    if (gesture) {
       append(gesture, e, false);
       commit();
-    } else if (!gesture && e.pointerType !== "touch") clearHover();
+    } else clearHover();
   };
   canvas.onpointerleave = (e) => {
-    if (barrelHover === e.pointerId) barrelHover = undefined;
-    if (e.pointerType !== "touch") clearHover();
+    if (e.pointerType === "pen") cancel(e);
+    else if (e.pointerType !== "touch") clearHover();
   };
   canvas.oncontextmenu = (e) => {
-    if (gesture || ("pointerType" in e && e.pointerType === "pen"))
+    if (
+      gesture ||
+      barrelHover !== undefined ||
+      ("pointerType" in e && e.pointerType === "pen")
+    )
       e.preventDefault();
   };
-  canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
-    if (barrelHover === e.pointerId) barrelHover = undefined;
-    if (gesture?.id === e.pointerId) {
+  function cancel(e: PointerEvent) {
+    if (e.pointerType === "touch" || (gesture && gesture.id !== e.pointerId))
+      return;
+    if (e.pointerType === "pen") resetPen();
+    if (gesture) {
       gesture = undefined;
       redraw();
-    } else if (!gesture && e.pointerType !== "touch") clearHover();
+    } else clearHover();
+  }
+  canvas.onpointercancel = cancel;
+  canvas.onlostpointercapture = (e) => {
+    // Normal pointerup implicitly releases capture, without ending pen hover.
+    if (gesture?.id === e.pointerId || barrelHover === e.pointerId) cancel(e);
   };
   return () => {
     const id = gesture?.id;
     gesture = undefined;
     canvas.onpointermove = canvas.onpointerdown = canvas.onpointerup = null;
     canvas.onpointercancel = canvas.onlostpointercapture = null;
-    canvas.onpointerleave = canvas.oncontextmenu = null;
+    canvas.onpointerenter = canvas.onpointerleave = canvas.oncontextmenu = null;
+    resetPen();
     if (id !== undefined && canvas.hasPointerCapture?.(id))
       canvas.releasePointerCapture(id);
     clearHover();

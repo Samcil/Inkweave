@@ -61,3 +61,34 @@ export function update(
   }
   return text;
 }
+
+// Keep the original preview reference intact so older pages keep their identity.
+export function wrapPreview(text: string) {
+  const id = board(text);
+  if (!id) throw Error("No ink preview in this note.");
+  const lines = text.split("\n");
+  const idx = lines.findIndex((line) => board(line) === id);
+  const line = lines[idx]?.trimEnd() ?? "";
+  if (!/^!\[\[[^\]\n]+\]\]$/.test(line) || board(line) !== id)
+    throw Error("Place the ink preview on its own line first.");
+  if (
+    lines[idx - 1]?.trim() === "```inkweave" &&
+    lines[idx + 1]?.trim() === "```"
+  )
+    return text;
+  // Do not rewrite a preview inside another fenced code sample.
+  let fence = "";
+  for (const previous of lines.slice(0, idx)) {
+    const marker = previous.match(/^ {0,3}(`{3,}|~{3,})/);
+    if (!marker) continue;
+    if (!fence) fence = marker[1];
+    else if (marker[1].startsWith(fence) && previous.trim() === marker[1])
+      fence = "";
+  }
+  if (fence) throw Error("Move the ink preview outside the code sample first.");
+  const nl = text.includes("\r\n") ? "\r\n" : "\n";
+  lines[idx] =
+    ["```inkweave", line, "```"].join(nl) +
+    (lines[idx].endsWith("\r") ? "\r" : "");
+  return lines.join("\n");
+}

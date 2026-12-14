@@ -1,6 +1,6 @@
 import type { TFile, Vault } from "obsidian";
 import { Page, decode, blank } from "./model";
-import { folder, board, update } from "./markdown";
+import { folder, board, update, wrapPreview } from "./markdown";
 import { svg } from "./render";
 
 const dataPath = (id: string) => `${folder}/${id}.json`;
@@ -49,6 +49,7 @@ class Writes {
 
 export class Storage {
   original: Page | null = null;
+  isInline = false;
   raw: string | null = null;
   links = new Map<string, string>();
   constructor(
@@ -56,7 +57,9 @@ export class Storage {
     public file: TFile,
   ) {}
   async load() {
-    const id = board(await this.vault.read(this.file));
+    const text = await this.vault.read(this.file);
+    const id = board(text);
+    this.isInline = /^```inkweave\s*$/m.test(text);
     if (!id) return blank();
     const data = this.vault.getFileByPath(dataPath(id));
     if (!data) throw Error("Ink data missing. Check vault sync.");
@@ -64,10 +67,13 @@ export class Storage {
     return (this.original = decode(this.raw, id));
   }
 
-  async save(page: Page) {
+  async save(page: Page, inline = false) {
     const { vault, original } = this;
     if (original && original.id !== page.id) throw conflict();
-    const patch = (text: string) => update(text, original, page, this.links);
+    const patch = (text: string) => {
+      const updated = update(text, original, page, this.links);
+      return inline ? wrapPreview(updated) : updated;
+    };
     const note = await vault.read(this.file);
     const changed = patch(note) !== note;
     if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder);

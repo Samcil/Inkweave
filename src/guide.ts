@@ -7,7 +7,7 @@ const hints: Record<string, string> = {
   Highlighter:
     "Sweep over a word or equation. Tap again to adjust colour, width and opacity.",
   Eraser:
-    "Rub out part of a line with Area, or switch to Whole stroke. On supported pens, hold the side button to erase temporarily.",
+    "Rub out part of a line with Area, or switch to Whole stroke. Hold the side button to erase temporarily. Look for “Button held” below the sheet. Release to resume writing.",
   Lasso:
     "Tap one stroke or circle several. Drag inside to move, pull the corner to resize, or choose Link note to connect an equation.",
   "Link note":
@@ -21,12 +21,13 @@ const hints: Record<string, string> = {
     "Sketch a line, rectangle, ellipse or triangle in Auto. Tap Shape again to choose a specific shape or arrow, then drag to draw it.",
   Paper:
     "Choose plain, dotted, ruled or grid paper. Try Grid for plotting coordinates.",
-  Undo: "Reverse the last edit in this session. Use Ctrl or ⌘ with Z.",
-  Redo: "Restore the last edit you undid. Use Ctrl or ⌘ with Shift and Z.",
+  Undo: "Reverse the last edit in this session. In full screen, use Ctrl or ⌘ with Z.",
+  Redo: "Restore the last edit you undid. In full screen, use Ctrl or ⌘ with Shift and Z.",
   "Linked equations":
     "After linking ink, open this list to find an equation, copy a return link or unlink it. The number shows how many are linked.",
+  Save: "Save the ink in this note now and keep writing here. Changes also save automatically. Check the status below your writing.",
   "Save & close":
-    "Save your ink and links in this note. Tap Write to reopen the pad. Undo history ends when the pad closes.",
+    "Save your ink and links in this note. Use the full-screen command to return. Undo history ends when the pad closes.",
   "Copy return link":
     "Copy a link to this exact equation. Paste it into another note to jump back here.",
   Unlink:
@@ -71,6 +72,7 @@ const order = [
   "Undo",
   "Redo",
   "Linked equations",
+  "Save",
   "Save & close",
 ];
 
@@ -131,30 +133,39 @@ export function guide(
     tip.hidden = true;
   }
   function place(el: HTMLElement, target: HTMLElement) {
-    const bounds = root.getBoundingClientRect(),
-      b = target.getBoundingClientRect();
-    const center = b.left + b.width / 2 - bounds.left;
+    // Canvas scales the entire card. Project viewport coordinates back into
+    // the local CSS pixels used by absolute positioning and offsetWidth.
+    const bounds = root.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const sx = root.offsetWidth / bounds.width;
+    const sy = root.offsetHeight / bounds.height;
+    const b = target.getBoundingClientRect();
+    const center = (b.left + b.width / 2 - bounds.left) * sx;
     // Leave the entire toolbar tappable when it wraps to two rows.
     const row = target.closest(".iw-head")?.getBoundingClientRect();
     const anchor = el === card && row ? row : b;
-    const above = anchor.top - bounds.top,
-      below = bounds.bottom - anchor.bottom;
+    const above = (anchor.top - bounds.top) * sy,
+      below = (bounds.bottom - anchor.bottom) * sy;
     const under = below >= above;
     const available = Math.max(0, Math.max(above, below) - 24);
     el.style.maxHeight = available + "px";
     const x = Math.max(
       8,
-      Math.min(center - el.offsetWidth / 2, bounds.width - el.offsetWidth - 8),
+      Math.min(
+        center - el.offsetWidth / 2,
+        root.offsetWidth - el.offsetWidth - 8,
+      ),
     );
     el.style.left = x + "px";
     el.style.top =
-      (under ? anchor.bottom - bounds.top + 14 : above - el.offsetHeight - 14) +
-      "px";
+      (under
+        ? (anchor.bottom - bounds.top) * sy + 14
+        : above - el.offsetHeight - 14) + "px";
     if (el === card) {
-      spot.style.left = b.left - bounds.left - 3 + "px";
-      spot.style.top = b.top - bounds.top - 3 + "px";
-      spot.style.width = b.width + 6 + "px";
-      spot.style.height = b.height + 6 + "px";
+      spot.style.left = (b.left - bounds.left) * sx - 3 + "px";
+      spot.style.top = (b.top - bounds.top) * sy - 3 + "px";
+      spot.style.width = b.width * sx + 6 + "px";
+      spot.style.height = b.height * sy + 6 + "px";
     }
   }
   function hint(el: HTMLElement, delay: number) {

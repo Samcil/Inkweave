@@ -85,6 +85,7 @@ export function surface(
   disabled: string[],
   changed: () => void,
   report: (e: unknown) => void,
+  signal?: (barrel: boolean) => void,
 ) {
   const create = (label: string) => {
     const canvas = sheet.createEl("canvas", { attr: { "aria-label": label } });
@@ -237,6 +238,7 @@ export function surface(
     refresh,
     {
       eraser: erase,
+      signal,
       preview,
       start: (t, p) => gesture(t, p, box),
       hover: (t, p) => {
