@@ -1,10 +1,13 @@
 {
   "name": "inkweave",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Write and link handwritten equations in Obsidian.",
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
-    "build": "tsc --noEmit && esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2020 --outfile=main.js"
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2020 --outfile=main.js",
+    "bench": "tsx scripts/bench.ts",
+    "browser": "npm run build && node scripts/browser.mjs",
+    "package": "npm run build && node scripts/package.mjs"
   },
   "repository": {
     "type": "git",
@@ -21,6 +24,7 @@
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "obsidian": "^1.16.0",
+    "playwright-core": "^1.66.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3"

@@ -1,35 +1,46 @@
 # Inkweave
 
-Write an equation in Obsidian, circle it and connect it to another note. This early prototype gives each Markdown note one fixed writing area. All ink stays in the vault.
+Handwrite equations in Obsidian, edit individual strokes and link selected ink to another note. Version 0.2 is a tablet prototype. It uses one 1200 × 800 writing area per Markdown note. Ink stays in the vault.
 
-## Install in a test vault
+## Try the test vault
 
-1. Extract the plugin ZIP into the vault's hidden `.obsidian/plugins/` directory. Check that `.obsidian/plugins/inkweave/` directly contains `main.js`, `manifest.json` and `styles.css`. To build from source, use the commands below and copy those three files into that folder.
-2. Restart Obsidian. In Settings → Community plugins, enable community plugins and switch on Inkweave.
-3. Open a Markdown note and run **Inkweave: Write or edit ink** from the command palette or use the pen icon. Use a pen or mouse. Finger input on the canvas is ignored.
+Extract the entire Inkweave-Test-0.2.0 ZIP into a fresh folder. In Obsidian, open **Inkweave Test 0.2.0** as a vault. Enable community plugins for this test vault and check that Inkweave is switched on. Open **Calculus practice** and tap **Write** at the lower right. You can also use the ribbon or the command **Inkweave: Write or edit ink**.
 
-## Try the round trip
+## Upgrade an existing vault
 
-1. Create **Power rule** and **Calculus practice**. In Calculus practice open Inkweave and write a derivative. Try Undo (Ctrl/Cmd+Z), then write again.
-2. Choose **Lasso** and circle the equation. Any stroke with a sampled point inside the loop is selected. Choose **Link note** and pick Power rule. Choose **Equation 1** to highlight the linked strokes again.
-3. Choose **Copy return link**, then **Save & close**. In Reading view, look below the page preview for the yellow excerpt and follow the Power rule link. Paste the copied link in Power rule for an exact jump back.
-4. Check the Backlinks pane in Power rule. Open Calculus practice from it and see where Obsidian lands. If it opens only the note, try the pasted block link. Check the graph edge too.
-5. Restart the vault, reopen the pad and check the ink and selection. Use **Unlink** before erasing linked strokes. Lasso and eraser can each be disabled in plugin settings.
+Back up the vault first. Close Obsidian, extract the plugin ZIP, then copy just `main.js`, `manifest.json` and `styles.css` from its `inkweave` folder into `.obsidian/plugins/inkweave/` in your vault. Enable hidden files in your file manager if necessary. Leave `data.json`, your notes and the vault's top-level `Inkweave/` folder in place. Restart Obsidian and enable Inkweave under Settings → Community plugins. The new reader accepts version 0.1 ink. Earlier plugin builds cannot display the new styles faithfully.
 
-## Storage and limits
+## Write and edit
 
-The source note contains SVG embeds and ordinary wiki links with stable block IDs. The target note is left untouched. Keep the vault's `Inkweave/` folder with the note, including versioned JSON stroke files. Include JSON and SVG in sync and backups. Moving or copying generated embeds between notes can break the association or share ink across notes. Leave generated lines intact. Edits to other paragraphs are preserved.
+- Tap an active tool again or use the sliders icon for options. Choose pressure-sensitive or uniform ink. Change colour, width or highlighter opacity. Pin up to four favourite styles across both tools.
+- Hold the S Pen side button while the tip touches the page to erase temporarily. Release it to resume the previous tool. This depends on the device forwarding pointer events. If the button opens a system menu or has no effect, select **Eraser**. Choose Area for partial cuts, Whole stroke for complete strokes, or filter to highlights only. Finger strokes are ignored.
+- Select **Lasso**, then tap one stroke or circle several. Drag inside the selection to move, pull the round handle to resize, or duplicate, delete or link the selection. Unlink before erasing or deleting linked strokes. Duplicates are independent.
+- Choose **Shape** to sketch a line, rectangle, triangle, circle or ellipse. Auto keeps uncertain gestures freehand. Choose a specific shape or arrow to drag between two points.
+- Change paper from the book icon. Use the arrows to undo or redo. Keyboard shortcuts include Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z. Optional tools can be hidden in plugin settings.
+- **Save** closes the pad and updates the note. Closing normally also saves. Save before switching apps. A crash can lose unsaved work. Undo history lasts up to 80 edits in the current session.
 
-Closing the pad saves changes. Save before switching apps. A crash can lose unsaved work. Writes to multiple files are separate, so a failed save may leave partial updates. Retry after resolving the error. Unlinked SVG files are retained. Undo history lasts for the current editing session.
+## Link an equation
+
+1. In Calculus practice, lasso the handwritten answer. Tap **Link note** and select Power rule or another existing note.
+2. Tap the chain icon to review linked equations. Choose an equation to select it or **Copy return link** to copy a precise block jump.
+3. Save, open the highlighted excerpt's note link and check the native Backlinks pane. Paste the copied block link into the target if you want a direct jump. Inkweave leaves the target note untouched.
+4. Restart the vault, open Calculus practice and tap Write again to verify the strokes and their links.
+
+Keep the vault's `Inkweave/` directory of JSON and SVG files in backups and sync. SVG previews and native wiki links work without the plugin. Keep generated embed and link lines intact. Copying them to other notes can share ink across notes. Unlinked SVGs are retained. Writes are atomic per file only. A failed save attempts to restore existing files without overwriting concurrent changes. Orphan files can remain after interruption.
 
 ## Development
 
-Use Node 24 and npm.
+Use Node 24 and npm. The plugin runs on Obsidian's JavaScript host with no additional runtime dependencies.
 
 ```sh
 npm ci
 npm test
 npm run build
+npm run browser
+npm run bench
+npm run package
 ```
 
-Tests cover the model, pointer handling, previews, Markdown and simulated vault operations. Real Obsidian navigation, mobile layout, S Pen pressure, eraser events, palm rejection, latency and battery use still need device checks. See [the project brief](BRIEF.md) for the roadmap. No license has been chosen yet.
+The browser test uses a local Chromium executable at `/usr/bin/chromium` or `CHROME_PATH`. Packaging requires zip and unzip. The test vault ZIP includes a fresh configuration and example notes. Never extract the test vault over an existing vault.
+
+The Chromium check exercises the compiled plugin with simulated Obsidian APIs. Real Android pen events, palm rejection, battery use, native backlinks and Obsidian's mobile theme still require device checks. See [architecture and measurements](ARCHITECTURE.md) and [the brief](BRIEF.md). License choice remains open.
