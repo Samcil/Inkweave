@@ -1,3 +1,4 @@
+import { guide } from "./guide";
 import { setIcon } from "obsidian";
 import type { Prefs } from "./preferences";
 import type { Paper, Style } from "./model";
@@ -41,7 +42,7 @@ function button(
 ) {
   const b = parent.ownerDocument.createElement("button");
   b.type = "button";
-  b.title = label;
+
   b.setAttribute("aria-label", label);
   if (icon) setIcon(b, icon);
   if (text) b.append(text);
@@ -64,6 +65,7 @@ function range(
   const input = parent.ownerDocument.createElement("input");
   const number = parent.ownerDocument.createElement("span");
   input.type = "range";
+  input.setAttribute("aria-label", name);
   input.min = String(start);
   input.max = String(end);
   input.value = number.textContent = String(value);
@@ -122,7 +124,7 @@ function styleControls(
   custom.type = "color";
   custom.value = style.color;
   custom.setAttribute("aria-label", "Custom colour");
-  custom.title = "Custom colour";
+
   custom.onchange = () => {
     style.color = custom.value;
     save();
@@ -332,6 +334,12 @@ export function toolbar(
   const sheets = button(strip, "Paper", "book-open", () => toggle("Paper"));
   const undo = button(strip, "Undo", "undo-2", () => perform("undo"));
   const redo = button(strip, "Redo", "redo-2", () => perform("redo"));
+  const launch = button(right, "Tour", "help-circle", () => {}, "Tour");
+  const dispose = guide(root, launch, () => {
+    close();
+    const regions = root.querySelector<HTMLElement>(".iw-regions");
+    if (regions) regions.hidden = true;
+  });
   const links = button(right, "Linked equations", "link", () =>
     perform("links"),
   );
@@ -372,7 +380,7 @@ export function toolbar(
     },
     { capture: true },
   );
-  return (s: State) => {
+  function update(s: State) {
     state = s;
     undo.disabled = !s.undo;
     redo.disabled = !s.redo;
@@ -387,5 +395,6 @@ export function toolbar(
           (mode === "Pen" ? prefs.pen : prefs.highlighter).color,
         );
     }
-  };
+  }
+  return { update, dispose };
 }

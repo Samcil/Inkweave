@@ -37,7 +37,11 @@ try {
   writeFileSync(join(config, "community-plugins.json"), JSON.stringify([id]));
   writeFileSync(
     join(tmp, vault, "Calculus practice.md"),
-    String.raw`Tap **Write** at the lower right. Try differentiating $y=x^3$ with your pen.
+    String.raw`Tap **Write** at the lower right, then **Tour** at the top. Use **Next** or tap any tool to see what it does. Tap **End tour** to start writing.
+
+Hover your S Pen over a button for a quick hint if your tablet supports hover. Lasso some ink and reopen Tour to explore selection tools.
+
+Try differentiating $y=x^3$ with your pen.
 
 1. Hold the S Pen button against the page and erase part of a letter. Release it and keep writing. If Android intercepts the button, select Eraser and tap it again for options.
 2. Tap Lasso. Circle your answer, drag it to move it or pull the corner to resize.

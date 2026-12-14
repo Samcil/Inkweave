@@ -7,6 +7,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 },
     deviceScaleFactor: 2,
+    hasTouch: true,
   });
   const errors = [];
   page.on("pageerror", (e) => {
@@ -135,6 +136,62 @@ try {
     page.getByRole("button", { name: label, exact: true }).click();
   await tap("Write or edit ink");
   const canvas = page.locator("canvas").last();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const tooltip = page.getByRole("tooltip");
+  await button("Eraser").hover();
+  await tooltip.waitFor();
+  assert.match(await tooltip.innerText(), /Whole stroke/);
+  assert.ok(
+    await button("Eraser").evaluate((b) => b.classList.contains("iw-hinted")),
+  );
+  await page.keyboard.press("Escape");
+  await tooltip.waitFor({ state: "hidden" });
+  await button("Lasso").dispatchEvent("pointerover", {
+    pointerType: "pen",
+    buttons: 0,
+  });
+  await tooltip.waitFor();
+  assert.match(await tooltip.innerText(), /circle several/);
+  await button("Lasso").dispatchEvent("pointerout", { pointerType: "pen" });
+  await tooltip.waitFor({ state: "hidden" });
+  await button("Tour").tap();
+  const title = page.locator(".iw-message strong");
+  assert.equal(await title.innerText(), "Pen");
+  await tap("Next");
+  assert.equal(await title.innerText(), "Tool options");
+  await tap("Back");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await title.innerText(), "Tool options");
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+    [800, 1280],
+    [1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const name of ["Lasso", "Undo", "Save & close"]) {
+      const b = await button(name).boundingBox();
+      assert.ok(b.x >= 0 && b.x + b.width <= width);
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+      assert.equal(await title.innerText(), name);
+      const card = await page.locator(".iw-card").boundingBox();
+      assert.ok(
+        card.x >= 0 &&
+          card.x + card.width <= width &&
+          card.y >= 0 &&
+          card.y + card.height <= height,
+      );
+      assert.ok(card.y > b.y + b.height);
+    }
+  }
+  await tap("Finish");
+  assert.equal(await button("Pen").getAttribute("aria-pressed"), "true");
+  assert.ok(await button("Undo").isDisabled());
+  await tap("Tour");
+  await tap("Next");
+  await page.keyboard.press("Escape");
+  await page.locator(".iw-tour").waitFor({ state: "hidden" });
+  assert.ok(await canvas.isVisible());
   const drag = async (points) => {
     const { x, y, width, height } = await canvas.boundingBox();
     assert.ok(Math.abs(width / height - 1.5) < 0.01);
@@ -161,6 +218,11 @@ try {
   await tap("Redo");
   await tap("Lasso");
   await drag([[150, 200]]);
+  await tap("Tour");
+  const duplicate = await button("Duplicate").boundingBox();
+  await page.touchscreen.tap(duplicate.x + 10, duplicate.y + 10);
+  assert.equal(await title.innerText(), "Duplicate");
+  await tap("End tour");
   await tap("Duplicate");
   await tap("Delete");
   await drag([[140, 200]]);
@@ -203,7 +265,7 @@ try {
   assert.equal(await page.locator(".iw-write").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    "Chromium: write, erase, undo/redo, select, duplicate, delete, move, link, highlight, draw shape, save, reopen and unload passed.",
+    "Chromium: tour, hints, touch, keyboard, write, erase, undo/redo, select, duplicate, delete, move, link, highlight, draw shape, save, reopen and unload passed.",
   );
 } finally {
   await browser.close();

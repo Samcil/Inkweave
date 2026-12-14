@@ -1,6 +1,6 @@
 {
   "name": "inkweave",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Write and link handwritten equations in Obsidian.",
   "scripts": {
     "test": "tsx --test tests/*.test.ts",

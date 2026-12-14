@@ -52,8 +52,7 @@ export class Pad extends Modal {
     const regions = root.createDiv("iw-regions");
     regions.hidden = true;
     const screen = surface(sheet, book, prefs, disabled, refresh, report);
-    this.dispose = screen.dispose;
-    const update = toolbar(
+    const { update, dispose } = toolbar(
       root,
       store.file.basename,
       prefs,
@@ -65,6 +64,10 @@ export class Pad extends Modal {
         refresh();
       },
     );
+    this.dispose = () => {
+      dispose();
+      screen.dispose();
+    };
     const self = this;
     this.scope.register(["Mod"], "z", () => {
       act("undo");

@@ -4,7 +4,13 @@ Handwrite equations in Obsidian, edit individual strokes and link selected ink t
 
 ## Try the test vault
 
-Extract the entire Inkweave-Test-0.2.0 ZIP into a fresh folder. In Obsidian, open **Inkweave Test 0.2.0** as a vault. Enable community plugins for this test vault and check that Inkweave is switched on. Open **Calculus practice** and tap **Write** at the lower right. You can also use the ribbon or the command **Inkweave: Write or edit ink**.
+Extract the entire Inkweave-Test-0.2.1 ZIP into a fresh folder. In Obsidian, open **Inkweave Test 0.2.1** as a vault. Enable community plugins for this test vault and check that Inkweave is switched on. Open **Calculus practice** and tap **Write** at the lower right. You can also use the ribbon or the command **Inkweave: Write or edit ink**.
+
+## Explore the tools
+
+Tap **Write → Tour**. The highlighted button matches the explanation on the card. Use **Next** and **Back**, or tap a toolbar icon to jump to it. The tour leaves your ink and tool choice alone. Tap **End tour** or **Finish** to return to the sheet. Select some ink with Lasso and reopen the tour to include Link note, Duplicate, Delete and Deselect.
+
+Outside the tour, pause a mouse or a hover-capable S Pen over a control for a quick hint. Keyboard users can focus a button with Tab, navigate the tour with the arrow keys and dismiss help with Escape. If Android does not send pen hover events, use the Tour button and tap the controls instead.
 
 ## Upgrade an existing vault
 
