@@ -73,6 +73,9 @@ try {
       },
       metadataCache: { fileToLinktext: () => "Power rule" },
       vault: {
+        on(event, fn) {
+          if (event === "rename") window.onRename = fn;
+        },
         read: (f) => files[f.path],
         getAbstractFileByPath: () => true,
         getFileByPath: (path) =>
@@ -377,7 +380,7 @@ try {
   await canvas.waitFor({ state: "detached" });
   // Convert the existing preview once, then exercise the Markdown processor
   // in a transformed container like a zoomed Canvas card.
-  await tap("Write here");
+  await page.evaluate(() => plugin.commands["write-inline"]());
   await page.evaluate(() => {
     window.renderInk = (index = 0) => {
       const md = files[view.file.path];
@@ -399,7 +402,7 @@ try {
   });
   await canvas.waitFor();
   assert.equal(await page.locator(".modal").count(), 0);
-  assert.equal(await button("Write here").count(), 0);
+  assert.equal(await button("Write").count(), 1);
   await tap("Tour");
   await tap("Next");
   await tap("End tour");

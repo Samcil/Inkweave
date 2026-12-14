@@ -157,7 +157,7 @@ export class InkBlock extends MarkdownRenderChild {
   }
   private async mount() {
     const id = board(this.source);
-    if (!id) throw Error("Use Write here in a note to set up ink.");
+    if (!id) throw Error("Run Add a drawing sheet in a note to set up ink.");
     const session = await this.pages.acquire(this.path, id);
     if (this.disposed || id !== session.book.page.id) {
       session.close();

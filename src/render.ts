@@ -138,17 +138,34 @@ function drawPaper(ctx: CanvasRenderingContext2D, paper: Paper) {
   else ctx.stroke();
 }
 
+// Native editor ink is transparent and follows the note's own paper.
+// Its context has already been translated into document coordinates.
+export type Viewport = { top: number; width: number; height: number };
+
 export function drawPage(
   ctx: CanvasRenderingContext2D,
   page: Page,
   selection: string[] = [],
+  viewport?: Viewport,
 ) {
   ctx.save();
-  ctx.clearRect(0, 0, width, height);
-  drawPaper(ctx, page.paper ?? "dots");
+  if (viewport) ctx.clearRect(0, viewport.top, viewport.width, viewport.height);
+  else {
+    ctx.clearRect(0, 0, width, height);
+    drawPaper(ctx, page.paper ?? "dots");
+  }
   const selected = new Set(selection);
   for (const s of page.strokes) {
     const style = s.style ?? legacy;
+    if (viewport) {
+      const box = extent(s);
+      if (
+        box.bottom + style.size < viewport.top ||
+        box.top - style.size > viewport.top + viewport.height ||
+        box.left - style.size > viewport.width
+      )
+        continue;
+    }
     drawStroke(
       ctx,
       s.points,
@@ -277,8 +294,9 @@ export function redrawChanges(
   ctx: CanvasRenderingContext2D,
   before: Page,
   after: Page,
+  viewport?: Viewport,
 ) {
-  if (before.paper !== after.paper) return drawPage(ctx, after);
+  if (before.paper !== after.paper) return drawPage(ctx, after, [], viewport);
   if (before.strokes === after.strokes) return;
   const prior = new Set(before.strokes),
     next = new Set(after.strokes);
@@ -311,6 +329,6 @@ export function redrawChanges(
   ctx.beginPath();
   ctx.rect(x, y, r - x, b - y);
   ctx.clip();
-  drawPage(ctx, { ...after, strokes: nearby });
+  drawPage(ctx, { ...after, strokes: nearby }, [], viewport);
   ctx.restore();
 }

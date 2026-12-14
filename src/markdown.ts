@@ -83,7 +83,7 @@ export function update(
   if (mode === "append") {
     if (ref && !ref.inline)
       throw Error(
-        "Use Write here to convert the existing preview before adding a page.",
+        "Run Add a drawing sheet to convert the existing preview before adding a page.",
       );
   } else if (ref?.id !== before?.id || (mode === "inline" && !ref?.inline)) {
     throw Error("Writing area changed. Reopen the note.");

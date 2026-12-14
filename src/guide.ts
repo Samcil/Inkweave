@@ -32,8 +32,11 @@ const hints: Record<string, string> = {
     "Copy a link to this exact equation. Paste it into another note to jump back here.",
   Unlink:
     "Remove the generated link and excerpt when you save. Your strokes stay on the page.",
-  "Move toolbar to bottom": "Dock the controls below the paper.",
-  "Move toolbar to top": "Dock the controls above the paper.",
+  "Move tools":
+    "Drag the grip to move the palette or use arrow keys. Home returns the palette to the top.",
+  "Move toolbar to bottom":
+    "Tap or drag down to dock the controls below the paper.",
+  "Move toolbar to top": "Tap or drag up to dock the controls above the paper.",
   "Add page":
     "Append a new writing page at the end of this note, using the same paper.",
   Freeform: "Circle your selection with the pen.",
@@ -82,6 +85,7 @@ const order = [
   "Undo",
   "Redo",
   "Linked equations",
+  "Move tools",
   "Move toolbar to bottom",
   "Move toolbar to top",
   "Add page",
@@ -104,6 +108,24 @@ export function guide(
   prepare: () => void,
 ) {
   const doc = root.ownerDocument;
+  const native = root.closest(".iw-floating");
+  const help = (name: string) => {
+    if (native && (name.startsWith("Favourite ") || name.startsWith("Quick ")))
+      return (
+        "Switch to " +
+        name.toLowerCase() +
+        ". Pin a style in Options to keep it here."
+      );
+    if (native && name === "Pen")
+      return "Write over the note, then use the review panel to insert your work. Tap Pen again to change colour or width.";
+    if (native && name === "Lasso")
+      return "Select strokes by circling them. Drag the selection to move it or pull its corner to resize.";
+    if (native && name === "Eraser")
+      return "Use Area for part of a line or Whole stroke for complete strokes. Hold a supported pen button to erase temporarily.";
+    if (native && name === "Delete")
+      return "Remove the selected ink. Undo restores your strokes.";
+    return description(name);
+  };
   const tip = root.createDiv("iw-hint");
   tip.id = "iw-hint-" + crypto.randomUUID();
   tip.setAttribute("role", "tooltip");
@@ -197,7 +219,7 @@ export function guide(
       if (!el.isConnected || !el.getClientRects().length) return hide();
       tip.replaceChildren();
       tip.createEl("strong", { text: name });
-      const detail = description(name);
+      const detail = help(name);
       if (detail) tip.createDiv().textContent = detail;
       el.classList.add("iw-hinted");
       el.setAttribute("aria-describedby", tip.id);
@@ -231,7 +253,7 @@ export function guide(
     progress.textContent = "INKWEAVE   ·   " + (i + 1) + " / " + steps.length;
     heading.textContent = name;
     body.textContent =
-      description(name) +
+      help(name) +
       (i === 0
         ? " Tap any toolbar icon during the tour to explore it safely."
         : "");

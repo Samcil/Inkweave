@@ -1,4 +1,4 @@
-# Inkweave 0.4 QA
+# Inkweave 0.5 QA
 
 Run `npm test`, `npm run browser`, `npm run bench` and `npm run package`. The browser harness runs the bundled plugin in Chromium with real CodeMirror 6, pointer input and Canvas 2D. Its Obsidian workspace, editor adapter, file manager, notices, vault and keyboard text input are simulated. The package builder checks the versions and tests each archive.
 
@@ -7,7 +7,9 @@ Run `npm test`, `npm run browser`, `npm run bench` and `npm run package`. The br
 | Workflow | Automated check | Remaining physical device check |
 | --- | --- | --- |
 | Text and ink | Insert between words, undo/redo before insertion, close and resume, re-edit, erase all, preserve original file, refuse concurrent text changes | Live Preview placement, native Undo and redo after insertion, rotate with keyboard visible |
-| Handwriting to text | Switch from active ink, focus CodeMirror, insert a sample recognised string at the caret | Choose Samsung Keyboard handwriting, enter words and punctuation, switch back to ink |
+| Printed text | Draw Hi in CodeMirror, verify actual recognition, alternative selection, stale button removal, lasso conversion, correction after moving and deselecting, multi-line edits and native wikilink. Verify no attachment creation | Write familiar words and maths, correct errors, edit with native Undo and check text and backlinks with the plugin disabled |
+| Native scrolling | Move beyond 1000 px on a nearly empty note, verify no padding in Markdown, resume the ink and caret, exercise input mapping at different zoom factors | Rotate with a wide draft, scroll with one finger, verify text placement on long notes |
+| Native palette and drafts | Enter from Reading, drag the grip, open options, tour, pause recognition, switch back, rename note, protect YAML, retain drafts on concurrent and rejected edits | Verify appearance in a mobile theme, hover, sidebar interaction, keyboard and note switching |
 | Layout | Preserve unrelated metadata across Grid, Dots, Ruled and Default | Check normal note width and theme in both Editing and Reading views |
 | Draft recovery | Simulate local storage quota, retain on manual close and write a recovery copy on forced exit | Close app during edits, inspect vault and resume |
 | Drawing | Pressure and uniform styles, shape fitting, conservative open curves, highlighter opacity, SVG consistency, palette, slider previews and favourites | Verify active pen matching, slider drags near sidebars, stylus hover and pressure range |
@@ -21,6 +23,6 @@ Run `npm test`, `npm run browser`, `npm run bench` and `npm run package`. The br
 
 ## Release review
 
-The 0.4 build passed 67 automated tests, the Chromium suite, TypeScript checking and package validation. A separate review reproduced failures in last-stroke removal, resizing, full local storage, and undo after unlink. These have regression coverage. Device checks remain open. A hover cursor or a passing synthetic button test alone cannot establish whether the system passes an S Pen button event to Obsidian.
+The 0.5 build passed 88 automated tests and Chromium checks with a simulated Obsidian host. Separate review found stale character choices during recognition, accidental consumption of unselected ink, missing drafts on rename, narrow-screen clipping and a silent editor rejection. The regression suite checks these paths. Recognition measurements use a separate held-out writer split documented in [THIRD_PARTY.md](THIRD_PARTY.md). Test actual words and user corrections separately.
 
-The prototype retains a manual Add page button. Pull-to-create, a freely floating toolbar, laser pointer, dashed pens, extra marker nib styles, an eyedropper and automatic formula conversion remain outside this build. A formula can be typed with Obsidian math delimiters next to ink. Dense-page SVG export is synchronous. Measure device frame time and battery before claiming performance on a tablet.
+A hover cursor or a passing synthetic button test alone cannot establish whether the system passes an S Pen button event to Obsidian. Finger scrolling is direct with no momentum. Full handwriting recognition, native graph indexing, device latency and battery remain unverified. Optional drawing sheets still use Add page. Laser pointer, dashed pens, extra marker nib styles, individual tool reordering, an eyedropper and automatic formula conversion remain outside this build.

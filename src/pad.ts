@@ -5,14 +5,14 @@ import { surface } from "./surface";
 import { toolbar, Action } from "./toolbar";
 import { Storage } from "./storage";
 import { block } from "./markdown";
-class Targets extends FuzzySuggestModal<TFile> {
+export class Targets extends FuzzySuggestModal<TFile> {
   constructor(
     app: App,
     private source: TFile,
     private choose: (file: TFile) => void,
   ) {
     super(app);
-    this.setPlaceholder("Link selected ink to an existing note…");
+    this.setPlaceholder("Link your writing to an existing note…");
   }
   getItems() {
     return this.app.vault

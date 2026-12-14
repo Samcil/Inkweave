@@ -1,3 +1,4 @@
+import { printBrowser } from "./print-browser.mjs";
 import { build } from "esbuild";
 import assert from "node:assert/strict";
 
@@ -23,6 +24,7 @@ export async function editorBrowser(page) {
     const offset = ({ line, ch }) => cm.state.doc.line(line + 1).from + ch;
     view.editor = {
       getValue: () => cm.state.doc.toString(),
+      posToOffset: offset,
       getCursor: () => {
         const pos = cm.state.selection.main.head;
         const line = cm.state.doc.lineAt(pos);
@@ -46,6 +48,7 @@ export async function editorBrowser(page) {
     };
     plugin.attach();
   });
+  await printBrowser(page);
   const tap = (name) => page.getByRole("button", { name, exact: true }).click();
   const ink = page.getByLabel("Ink at cursor", { exact: true });
   const doc = () => page.evaluate(() => view.editor.getValue());
@@ -56,7 +59,7 @@ export async function editorBrowser(page) {
     await page.mouse.move(b.x + 302, b.y + 150, { steps: 10 });
     await page.mouse.up();
   };
-  await tap("Ink");
+  await page.evaluate(() => plugin.commands["editor-ink"]());
   const b = await ink.boundingBox();
   await page.mouse.click(b.x + 100, b.y + b.height - 16);
   await page.setViewportSize({ width: 1280, height: 390 });
@@ -70,8 +73,8 @@ export async function editorBrowser(page) {
   await tap("Redo");
   await tap("Close ink");
   assert.equal(await doc(), "Before  after");
-  await tap("Ink");
-  await tap("Handwriting to text");
+  await page.evaluate(() => plugin.commands["editor-ink"]());
+  await tap("Insert ink and open keyboard");
   await ink.waitFor({ state: "detached" });
   const first = await doc();
   assert.match(
@@ -102,11 +105,11 @@ export async function editorBrowser(page) {
   await page.evaluate(() => plugin.commands["editor-edit"]());
   await tap("Insert ink");
   assert.equal(await doc(), "Before  after");
-  await tap("Handwriting to text");
+  await page.evaluate(() => view.editor.focus());
   assert.ok(await page.evaluate(() => cm.hasFocus));
   await page.keyboard.insertText("x squared");
   assert.equal(await doc(), "Before x squared after");
-  await tap("Ink");
+  await page.evaluate(() => plugin.commands["editor-ink"]());
   await stroke();
   await page.evaluate(() =>
     cm.dispatch({ changes: { from: 0, insert: "Changed " } }),

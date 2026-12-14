@@ -1,9 +1,13 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
-import { bind } from "../src/input";
+import { bind, PointerOptions } from "../src/input";
 import { Point, Tool, tools } from "../src/model";
 
-function setup(allowEraser = true, rect?: () => DOMRect) {
+function setup(
+  allowEraser = true,
+  rect?: () => DOMRect,
+  viewport?: PointerOptions["viewport"],
+) {
   const captures = new Set<number>();
   const canvas = {
     setPointerCapture(id: number) {
@@ -37,6 +41,7 @@ function setup(allowEraser = true, rect?: () => DOMRect) {
     () => cancelled++,
     {
       rect,
+      viewport,
       eraser: () => eraser,
       signal: (active) => signals.push(active),
       hover: (tool, p) => {
@@ -361,5 +366,88 @@ test("custom viewport maps hover, contact and subsequent samples as the note scr
     { x: 200, y: 80, p: 0.4 },
     { x: 240, y: 160, p: 0.4 },
     { x: 280, y: 200, p: 0.4 },
+  ]);
+});
+
+test("editor overlay uses CSS pixels and follows actual document offset through each stroke", () => {
+  let scrollTop = 3700;
+  const { down, move, up, strokes, hoverPoints } = setup(
+    true,
+    () => ({ left: 50, top: 25, width: 1600, height: 800 }) as DOMRect,
+    {
+      offset: () => scrollTop,
+      scrollBy: (dy) => {
+        scrollTop += dy;
+      },
+    },
+  );
+  const point = { clientX: 1450, clientY: 403 };
+  move({ ...point, buttons: 0 });
+  down(point);
+  move({ ...point, clientY: 413 });
+  up({ ...point, clientY: 423 });
+  assert.equal(hoverPoints[0].x, 1400);
+  assert.equal(hoverPoints[0].y, 4078);
+  assert.deepEqual(
+    strokes[0].path.map((p) => [p.x, p.y]),
+    [
+      [1400, 4078],
+      [1400, 4088],
+      [1400, 4098],
+    ],
+  );
+
+  // On devices which never emit pointerleave, pen up still releases finger scrolling.
+  const finger = { pointerId: 22, pointerType: "touch", isPrimary: true };
+  down(finger);
+  move({ ...finger, clientY: 50 });
+  up(finger);
+  assert.equal(scrollTop, 3730);
+  down(point);
+  up(point);
+  assert.equal(strokes[1].path[0].y, 4108);
+});
+
+test("stale hover never blocks scrolling indefinitely and palm stays inactive through pen lift", () => {
+  const { down, move, up, target, touch } = inline();
+  move({ buttons: 0, timeStamp: 100 });
+  down({ ...touch, timeStamp: 110 });
+  move({ ...touch, clientY: 40, timeStamp: 140 });
+  up({ ...touch, timeStamp: 160 });
+  assert.equal(target.scrollTop, 100);
+  down({ ...touch, timeStamp: 700 });
+  move({ ...touch, clientY: 40, timeStamp: 710 });
+  up({ ...touch, timeStamp: 730 });
+  assert.equal(target.scrollTop, 140);
+  down();
+  down(touch);
+  up();
+  move({ ...touch, clientY: 30 });
+  assert.equal(target.scrollTop, 140);
+});
+
+test("portrait draft maps hover, pressure samples and pen lift through one inverse scale", () => {
+  const { move, down, up, strokes, hoverPoints, event } = setup(
+    true,
+    () => ({ left: 10, top: 50, width: 390, height: 700 }) as DOMRect,
+    { offset: () => 3000, scale: () => 1 / 3, scrollBy() {} },
+  );
+  const point = { clientX: 360, clientY: 150 };
+  move({ ...point, buttons: 0 });
+  assert.deepEqual(hoverPoints[0], { x: 1050, y: 3300, p: 0.4 });
+  down(point);
+  move({
+    clientX: 366,
+    clientY: 154,
+    getCoalescedEvents: () => [
+      event({ clientX: 363, clientY: 152, pressure: 0.8 }),
+    ],
+  });
+  up({ clientX: 369, clientY: 156 });
+  assert.deepEqual(strokes[0].path, [
+    { x: 1050, y: 3300, p: 0.4 },
+    { x: 1059, y: 3306, p: 0.8 },
+    { x: 1068, y: 3312, p: 0.4 },
+    { x: 1077, y: 3318, p: 0.4 },
   ]);
 });

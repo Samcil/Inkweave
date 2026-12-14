@@ -13,7 +13,7 @@ export type Action =
   | "links"
   | "link"
   | "deselect";
-type State = {
+export type State = {
   undo: boolean;
   redo: boolean;
   selection: boolean;
@@ -279,7 +279,8 @@ function styleControls(
       (v) => draw({ ...style, opacity: v / 100 }),
     );
   const favs = row(parent, "iw-row iw-favourites");
-  option(parent, prefs, "autoShape", "Snap closed shapes", save);
+  if (!parent.closest(".iw-floating"))
+    option(parent, prefs, "autoShape", "Snap closed shapes", save);
   function refresh() {
     draw(style);
     for (const { kind, b, swatch } of nibs) {
@@ -346,37 +347,86 @@ export function toolbar(
   prefs: Prefs,
   disabled: string[],
   action: (name: Action) => void,
-  paper: (p: Paper) => void,
+  paper?: (p: Paper) => void,
 ) {
+  const native = !paper;
   let state: State;
   let panel: Panel | null = null;
   const head = row(root, "iw-head");
   root.prepend(head);
-  const name = row(head, "iw-title");
-  name.textContent = title;
+  if (!native) row(head, "iw-title").textContent = title;
   const strip = row(head, "iw-strip");
   strip.setAttribute("role", "group");
   strip.setAttribute("aria-label", "Ink tools");
-  const right = row(head, "iw-end");
-  const selection = row(root, "iw-selection");
+  const right = native ? strip : row(head, "iw-end");
+  const selection = row(native ? head : root, "iw-selection");
   const popup = row(head, "iw-popup");
-  const dock = button(right, "Move toolbar to bottom", "panel-bottom", () => {
-    close();
-    const bottom = root.classList.toggle("iw-dock-bottom");
-    dock.setAttribute(
-      "aria-label",
-      bottom ? "Move toolbar to top" : "Move toolbar to bottom",
-    );
-    dock.replaceChildren();
-    setIcon(dock, bottom ? "panel-top" : "panel-bottom");
-  });
-  dock.className = "iw-dock";
+  if (!native) {
+    let dragged = false;
+    const dock = button(right, "Move toolbar to bottom", "panel-bottom", () => {
+      if (!dragged) toggleDock();
+    });
+    function toggleDock() {
+      close();
+      const bottom = root.classList.toggle("iw-dock-bottom");
+      dock.setAttribute(
+        "aria-label",
+        bottom ? "Move toolbar to top" : "Move toolbar to bottom",
+      );
+      dock.replaceChildren();
+      setIcon(dock, bottom ? "panel-top" : "panel-bottom");
+    }
+    dock.className = "iw-dock";
+    // For fixed sheets a drag snaps to an edge, keeping all the ink clear.
+    // Capture keeps ordinary taps and keyboard clicks on the same action.
+    let origin: number | undefined;
+    dock.onpointerdown = (e) => {
+      if (e.button || origin !== undefined) return;
+      dock.setPointerCapture(e.pointerId);
+      origin = e.clientY;
+      dragged = false;
+    };
+    dock.onpointermove = (e) => {
+      if (origin === undefined || !dock.hasPointerCapture(e.pointerId)) return;
+      const rect = root.getBoundingClientRect();
+      const delta = e.clientY - origin;
+      if (Math.abs(delta) > 6)
+        head.style.transform =
+          "translateY(" +
+          Math.max(
+            -head.offsetTop,
+            Math.min(
+              (delta * root.clientHeight) / rect.height,
+              root.clientHeight - head.offsetTop - head.offsetHeight,
+            ),
+          ) +
+          "px)";
+    };
+    dock.onkeydown = () => {
+      dragged = false;
+    };
+    dock.onpointerup = (e) => {
+      if (origin === undefined || !dock.hasPointerCapture(e.pointerId)) return;
+      dragged = Math.abs(e.clientY - origin) > 6;
+      if (!dragged) return;
+      const rect = root.getBoundingClientRect();
+      if (
+        e.clientY > rect.top + rect.height / 2 !==
+        root.classList.contains("iw-dock-bottom")
+      )
+        toggleDock();
+    };
+    dock.onlostpointercapture = () => {
+      origin = undefined;
+      head.style.removeProperty("transform");
+    };
+  }
   selection.hidden = popup.hidden = true;
   function close() {
     panel = null;
     popup.hidden = true;
     settings.setAttribute("aria-expanded", "false");
-    sheets.setAttribute("aria-expanded", "false");
+    sheets?.setAttribute("aria-expanded", "false");
   }
   function perform(command: Action) {
     close();
@@ -386,7 +436,7 @@ export function toolbar(
     panel = next;
     popup.hidden = false;
     settings.setAttribute("aria-expanded", String(next !== "Paper"));
-    sheets.setAttribute("aria-expanded", String(next === "Paper"));
+    sheets?.setAttribute("aria-expanded", String(next === "Paper"));
     popup.replaceChildren();
     popup.scrollTop = 0;
     const header = row(popup, "iw-row iw-panel-title");
@@ -455,7 +505,7 @@ export function toolbar(
           ),
           prefs.shape === value,
         );
-    } else if (next === "Paper") {
+    } else if (next === "Paper" && paper) {
       const grid = row(popup, "iw-choices");
       for (const [value, label, icon] of [
         ["default", "Default", "palette"],
@@ -523,30 +573,85 @@ export function toolbar(
       });
       return { mode, b };
     });
-  const settings = button(strip, "Tool options", "sliders-horizontal", () =>
-    toggle(prefs.mode),
+  // Keep the common pen colours and pinned nibs directly reachable.
+  const shortcuts = native ? row(strip, "iw-quick") : null;
+  let lastQuick = "";
+  function quickStyles() {
+    if (!shortcuts) return;
+    const marker = prefs.mode === "Highlighter";
+    const key = marker ? "highlighter" : "pen";
+    const style = prefs[key];
+    const next = JSON.stringify([prefs.mode, style, prefs.favourites]);
+    if (next === lastQuick) return;
+    lastQuick = next;
+    shortcuts.replaceChildren();
+    const saved = prefs.favourites.filter(
+      (f) =>
+        !disabled.includes(f.kind === "highlighter" ? "Highlighter" : "Pen"),
+    );
+    const colors = marker
+      ? ["#ffcb23", "#ee66b9", "#38bdf8"]
+      : ["#162944", "#c33943", "#2863ce"];
+    const values = [
+      ...saved,
+      ...colors
+        .map((color) => ({ ...style, color }))
+        .filter((candidate) => !saved.some((f) => same(candidate, f))),
+    ].slice(0, Math.max(3, saved.length));
+    for (const [i, f] of values.entries()) {
+      const penKey = f.kind === "highlighter" ? "highlighter" : "pen";
+      const label =
+        (i < saved.length ? "Favourite " : "Quick ") +
+        f.kind +
+        " " +
+        f.color +
+        " · " +
+        f.size;
+      const b = button(shortcuts, label, "", () => {
+        prefs[penKey] = { ...f };
+        prefs.mode = penKey === "highlighter" ? "Highlighter" : "Pen";
+        perform("settings");
+      });
+      b.title = label;
+      b.style.setProperty("--iw-quick-color", f.color);
+      b.style.setProperty(
+        "--iw-quick-width",
+        Math.max(8, Math.min(21, f.size + 9)) + "px",
+      );
+      pressed(b, (prefs.mode === "Pen" || marker) && same(style, f));
+    }
+  }
+  const settings = button(
+    strip,
+    "Tool options",
+    "sliders-horizontal",
+    () => toggle(prefs.mode),
+    native ? "Options" : "",
   );
-  const sheets = button(strip, "Paper", "book-open", () => toggle("Paper"));
+  const sheets =
+    paper && button(strip, "Paper", "book-open", () => toggle("Paper"));
   const undo = button(strip, "Undo", "undo-2", () => perform("undo"));
   const redo = button(strip, "Redo", "redo-2", () => perform("redo"));
   const launch = button(right, "Tour", "help-circle", () => {}, "Tour");
-  const dispose = guide(root, launch, () => {
+  const disposeGuide = guide(root, launch, () => {
     close();
     const regions = root.querySelector<HTMLElement>(".iw-regions");
     if (regions) regions.hidden = true;
   });
-  const links = button(right, "Linked equations", "link", () =>
-    perform("links"),
-  );
+  const links =
+    !native &&
+    button(right, "Linked equations", "link", () => perform("links"));
   const count = right.ownerDocument.createElement("span");
-  links.append(count);
-  button(
-    right,
-    root.closest(".iw-inline") ? "Save" : "Save & close",
-    "check",
-    () => perform("save"),
-    "Save",
-  ).className = "iw-save";
+  if (links) {
+    links.append(count);
+    button(
+      right,
+      root.closest(".iw-inline") ? "Save" : "Save & close",
+      "check",
+      () => perform("save"),
+      "Save",
+    ).className = "iw-save";
+  }
 
   for (const [command, label, icon] of [
     ["link", "Link note", "link"],
@@ -554,16 +659,15 @@ export function toolbar(
     ["delete", "Delete", "trash-2"],
     ["deselect", "Deselect", "x"],
   ] as const)
-    button(selection, label, icon, () => perform(command), label);
+    if (!native || command !== "link")
+      button(selection, label, icon, () => perform(command), label);
 
   // Dismiss without swallowing the first pen stroke after a settings change.
-  root.addEventListener(
-    "pointerdown",
-    (e) => {
-      if (panel && !head.contains(e.target as Node)) close();
-    },
-    { capture: true },
-  );
+  const owner = root.closest<HTMLElement>(".iw-editor") ?? root;
+  const outside = (e: PointerEvent) => {
+    if (panel && !head.contains(e.target as Node)) close();
+  };
+  owner.addEventListener("pointerdown", outside, true);
   root.addEventListener(
     "keydown",
     (e) => {
@@ -577,9 +681,10 @@ export function toolbar(
   );
   function update(s: State) {
     state = s;
+    quickStyles();
     undo.disabled = !s.undo;
     redo.disabled = !s.redo;
-    links.disabled = !s.links;
+    if (links) links.disabled = !s.links;
     count.textContent = String(s.links);
     selection.hidden = !s.selection;
     for (const { b, mode } of tools) {
@@ -591,5 +696,140 @@ export function toolbar(
         );
     }
   }
-  return { update, dispose };
+  const detach = native
+    ? moveTools(root, head, strip, popup, close)
+    : undefined;
+  return {
+    update,
+    dispose() {
+      owner.removeEventListener("pointerdown", outside, true);
+      detach?.();
+      disposeGuide();
+    },
+  };
+}
+
+// Keep one copy of the toolbar controls and help in both editors. Native
+// editing owns placement, saving and links via the review panel.
+export function floating(
+  host: HTMLElement,
+  prefs: Prefs,
+  disabled: string[],
+  action: (a: Action) => void,
+) {
+  const wrapper = row(host, "iw-pad iw-floating");
+  host.prepend(wrapper);
+  const root = row(wrapper, "modal-content");
+  const tools = toolbar(root, "", prefs, disabled, action);
+  return {
+    update: tools.update,
+    dispose() {
+      tools.dispose();
+      wrapper.remove();
+    },
+  };
+}
+
+function moveTools(
+  root: HTMLElement,
+  head: HTMLElement,
+  strip: HTMLElement,
+  popup: HTMLElement,
+  close: () => void,
+) {
+  const host = root.closest<HTMLElement>(".iw-editor")!;
+  let x: number | undefined,
+    y = 8;
+  let drag: { id: number; dx: number; dy: number } | undefined;
+  const grip = button(strip, "Move tools", "grip-vertical", () => {});
+  grip.className = "iw-grip";
+  strip.prepend(grip);
+  const position = (e: PointerEvent) => {
+    const rect = root.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) * root.clientWidth) / rect.width,
+      y: ((e.clientY - rect.top) * root.clientHeight) / rect.height,
+    };
+  };
+  function place() {
+    const w = root.clientWidth,
+      h = root.clientHeight;
+    if (!w || !h) return;
+    const review = host.querySelector<HTMLElement>(".iw-review");
+    const rect = root.getBoundingClientRect();
+    const edge =
+      review && review.offsetHeight
+        ? ((review.getBoundingClientRect().top - rect.top) * h) / rect.height
+        : h;
+    const available = Math.max(0, Math.min(h, edge));
+    const left = Math.max(
+      4,
+      Math.min(x ?? (w - head.offsetWidth) / 2, w - head.offsetWidth - 4),
+    );
+    const top = Math.max(4, Math.min(y, available - head.offsetHeight - 6));
+    head.style.left = left + "px";
+    head.style.top = top + "px";
+    const below = available - top - head.offsetHeight;
+    const up = top > below;
+    head.classList.toggle("iw-up", up);
+    popup.style.maxHeight = Math.max(0, Math.max(top, below) - 12) + "px";
+  }
+  grip.onpointerdown = (e) => {
+    if (drag || e.button !== 0) return;
+    close();
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    const p = position(e);
+    drag = {
+      id: e.pointerId,
+      dx: p.x - head.offsetLeft,
+      dy: p.y - head.offsetTop,
+    };
+  };
+  grip.onpointermove = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const p = position(e);
+    x = p.x - drag.dx;
+    y = p.y - drag.dy;
+    place();
+  };
+  grip.onpointerup =
+    grip.onpointercancel =
+    grip.onlostpointercapture =
+      (e) => {
+        if (e.pointerId === drag?.id) {
+          x = head.offsetLeft;
+          y = head.offsetTop;
+          drag = undefined;
+        }
+      };
+  grip.onkeydown = (e) => {
+    if (
+      !["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home"].includes(
+        e.key,
+      )
+    )
+      return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (e.key === "Home") {
+      x = undefined;
+      y = 8;
+    } else {
+      x =
+        head.offsetLeft +
+        (e.key === "ArrowRight" ? 32 : e.key === "ArrowLeft" ? -32 : 0);
+      y =
+        head.offsetTop +
+        (e.key === "ArrowDown" ? 32 : e.key === "ArrowUp" ? -32 : 0);
+    }
+    place();
+  };
+  const observer = new ResizeObserver(place);
+  observer.observe(root);
+  observer.observe(head);
+  const review = host.querySelector<HTMLElement>(".iw-review");
+  if (review) observer.observe(review);
+  place();
+  return () => observer.disconnect();
 }

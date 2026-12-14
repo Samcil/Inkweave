@@ -140,7 +140,7 @@ test("edited or repeated block IDs are not removed automatically", () => {
   assert.throws(() => unlink(md + "My own line " + block(region.id)), /Edited/);
 });
 
-test("Write here creates a stable inline block and later strokes leave the note alone", async () => {
+test("Adding a drawing sheet creates a stable inline block and later strokes leave the note alone", async () => {
   const { store, note, files, writes, open } = fixture();
   const book = new Notebook(await store.load());
   await store.save(book.page, true);

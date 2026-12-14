@@ -525,11 +525,6 @@ button.iw-write svg {
   max-width: 40%;
   font-weight: 600;
 }
-:is(.workspace-leaf-content[data-type="markdown"], main):has(.iw-inline)
-  > .iw-launchers[data-source="false"] {
-  display: none;
-}
-
 @container inkweave (max-width: 480px) {
   .iw-inline .iw-strip {
     width: 100%;
@@ -832,7 +827,7 @@ button.iw-write svg {
   background: #006c64;
   color: white;
 }
-.iw-editor canvas {
+.iw-editor .iw-ink-space canvas {
   min-height: 0;
   width: 100%;
   flex: 1;
@@ -840,7 +835,7 @@ button.iw-write svg {
   cursor: crosshair;
   -webkit-touch-callout: none;
 }
-.theme-dark .iw-editor canvas,
+.theme-dark .iw-editor .iw-ink-space canvas,
 .theme-dark img[src*="iw-ink-"] {
   filter: invert(1) hue-rotate(180deg);
 }
@@ -856,4 +851,231 @@ button.iw-write svg {
 }
 .iw-ink-space .iw-bounded {
   outline: 1px dashed var(--text-muted, #678);
+}
+
+/* A movable palette over the native editor. The rest of the overlay
+   remains transparent to ink gestures. */
+.iw-editor .iw-floating {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  background: transparent;
+}
+.iw-floating .modal-content {
+  pointer-events: none;
+  padding: 0;
+}
+.iw-floating .iw-head,
+.iw-floating .iw-tour {
+  pointer-events: auto;
+}
+.iw-floating .iw-head {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: calc(100% - 8px);
+  gap: 3px;
+  align-items: center;
+}
+.iw-floating .iw-strip,
+.iw-floating .iw-selection {
+  max-width: 100%;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  justify-content: center;
+  box-shadow:
+    0 5px 18px #0002,
+    0 1px 4px #0001;
+}
+.iw-floating .modal-content .iw-head .iw-selection {
+  position: static;
+  transform: none;
+}
+.iw-floating .iw-head.iw-up .iw-popup {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.iw-floating .modal-content button.iw-grip {
+  cursor: grab;
+  touch-action: none;
+  background: var(--background-secondary, #edf1f3);
+  color: var(--text-muted, #43545b);
+}
+.iw-floating .modal-content button.iw-grip:active {
+  cursor: grabbing;
+}
+.iw-floating .modal-content button[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 2px var(--iw-accent);
+}
+.iw-editor .iw-floating .iw-popup canvas {
+  filter: none;
+  flex: none;
+  cursor: inherit;
+}
+@container inkweave (max-width:600px) {
+  .iw-floating .iw-strip {
+    gap: 2px;
+  }
+  .iw-floating .modal-content .iw-strip button {
+    min-width: 36px;
+    padding: 0 6px;
+  }
+}
+.iw-pad .modal-content button.iw-dock {
+  touch-action: none;
+  cursor: ns-resize;
+}
+.iw-transcribe {
+  overflow: hidden;
+}
+.iw-transcribe .iw-ink-space {
+  position: absolute;
+  inset: 0;
+}
+.iw-transcribe .iw-ink-space canvas {
+  height: 100%;
+  width: 100%;
+}
+.iw-review {
+  position: absolute;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100% - 20px));
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 16px;
+  border: 1px solid var(--background-modifier-border, #bcc);
+  color: var(--text-normal, #1d3034);
+  background: var(--background-primary, #fff);
+  box-shadow: 0 3px 18px #00282926;
+  container-type: inline-size;
+}
+.iw-feedback {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text-muted, #456);
+  margin: 0 6px 6px;
+  text-align: center;
+}
+.iw-confirm {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.iw-confirm textarea {
+  flex: 1;
+  min-width: 90px;
+  height: 46px;
+  min-height: 44px;
+  max-height: 22vh;
+  resize: vertical;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px;
+  border-radius: 10px;
+  color: inherit;
+  background: var(--background-secondary, #f1f5f5);
+  border: 1px solid var(--background-modifier-border, #cdd);
+  user-select: text;
+  touch-action: pan-y;
+}
+.iw-confirm button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: center;
+  border: 0;
+  min-width: 40px;
+  min-height: 42px;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 14px;
+  color: inherit;
+  background: var(--background-secondary, #eef4f4);
+  box-shadow: none;
+}
+.iw-confirm button.iw-primary {
+  background: #006c64;
+  color: white;
+}
+.iw-confirm button:disabled {
+  opacity: 0.52;
+}
+.iw-confirm button:enabled:hover {
+  outline: 2px solid #18a592;
+}
+.iw-confirm svg {
+  width: 16px;
+  height: 16px;
+}
+.iw-confirm [hidden] {
+  display: none;
+}
+.iw-confirm textarea {
+  height: auto;
+  line-height: 1.4;
+}
+.iw-alternatives:not(:empty) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  margin-top: 5px;
+}
+.iw-alternatives button {
+  font-size: 18px;
+  min-width: 42px;
+  min-height: 38px;
+}
+@container (max-width: 595px) {
+  .iw-confirm textarea {
+    flex-basis: 100%;
+    order: -1;
+  }
+  .iw-confirm button {
+    flex: 1 0 auto;
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+  .iw-confirm button svg:not(:only-child) {
+    display: none;
+  }
+}
+.iw-quick {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding-inline: 4px;
+  border-inline: 1px solid var(--iw-edge);
+}
+.iw-floating .modal-content .iw-quick button {
+  min-width: 36px;
+  padding: 0;
+}
+.iw-quick button::before {
+  content: "";
+  display: block;
+  width: var(--iw-quick-width);
+  height: var(--iw-quick-width);
+  border-radius: 50%;
+  background: var(--iw-quick-color);
+  box-shadow: 0 0 0 1px #81999b66;
+}
+.iw-floating .modal-content .iw-quick button[aria-pressed="true"]:enabled {
+  background: transparent;
+}
+.iw-quick button[aria-pressed="true"]::before {
+  outline: 2px solid var(--iw-quick-color);
+  outline-offset: 3px;
+}
+@container inkweave (max-width:700px) {
+  .iw-quick {
+    display: none;
+  }
 }

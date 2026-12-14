@@ -130,7 +130,12 @@ export async function startInk(
     changed();
   });
   control("Insert ink", "check", () => void insert(false), true);
-  control("Handwriting to text", "keyboard", () => void insert(true), true);
+  control(
+    "Insert ink and open keyboard",
+    "keyboard",
+    () => void insert(true),
+    true,
+  );
   control("Close ink", "x", () => dispose());
   function paint() {
     clear();

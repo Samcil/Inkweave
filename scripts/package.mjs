@@ -23,7 +23,12 @@ const vault = "Inkweave Test " + version;
 const config = join(tmp, vault, ".obsidian");
 function plugin(folder) {
   mkdirSync(folder, { recursive: true });
-  for (const file of ["main.js", "styles.css", "manifest.json"])
+  for (const file of [
+    "main.js",
+    "styles.css",
+    "manifest.json",
+    "THIRD_PARTY.md",
+  ])
     copyFileSync(file, join(folder, file));
 }
 function archive(name, dir) {
@@ -40,15 +45,17 @@ try {
   writeFileSync(
     join(tmp, vault, "Start here.md"),
     [
-      "Switch this note to **Editing view** and place the cursor after the next sentence.",
+      "Open this ordinary note in Editing view. Place the cursor after the next sentence.",
       "",
       "My handwritten answer goes here.",
       "",
-      "1. Tap **Ink**, write with your pen and tap **Insert ink**. Continue typing beside the result.",
-      "2. Tap **Handwriting to text**. Choose Handwriting in your keyboard and write a few words. They should appear as editable text.",
-      "3. In the note menu, try **Change note layout**. Switch from Grid to Default.",
+      "1. Tap **Write** at the lower right. Print Hi with a gap between letters. Wait for the proposed text below.",
+      "2. Check the result. Tap after a letter to see alternatives or type a correction. Tap **Insert text**.",
+      "3. Scroll with a finger. Drag the grip at the left of the tool row. Tap **Tour** to explore.",
+      "4. Try another phrase. Check the text, tap **Link note** and choose Power rule. Tap **Done**, then edit the words or check Backlinks in Power rule.",
+      "5. Try **Change note layout** from the note menu. Select Grid, Ruled or Default.",
       "",
-      "For a full page with a guided tour, open [[Calculus practice]] in Reading view.",
+      "For a drawing sheet with saved ink instead of text, open [[Calculus practice]] in Reading view.",
       "",
     ].join("\n"),
   );

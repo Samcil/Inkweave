@@ -1,6 +1,9 @@
 import { bind } from "./input";
+import { scrolling, fitWidth } from "./scroll";
+import { extent } from "./geometry";
 import {
   Notebook,
+  type Limits,
   Point,
   Tool,
   Page,
@@ -12,13 +15,13 @@ import {
   width,
   height,
 } from "./model";
-import { drawPage, drawStroke, redrawChanges } from "./render";
+import { drawPage, drawStroke, redrawChanges, type Viewport } from "./render";
 import { closedShape, shapePoints } from "./shapes";
 import type { Prefs } from "./preferences";
 
 type Rect = NonNullable<ReturnType<typeof bounds>>;
 const accent = "#007969";
-function handle(b: Rect) {
+function handle(b: Rect, { width, height }: Limits) {
   return {
     x: Math.min(width - 10, b.x + b.w + 12),
     y: Math.min(height - 10, b.y + b.h + 12),
@@ -41,19 +44,24 @@ function ring(
   ctx.lineWidth = 2;
   ctx.stroke();
 }
-function outline(ctx: CanvasRenderingContext2D, b: Rect) {
+function outline(ctx: CanvasRenderingContext2D, b: Rect, limits: Limits) {
   ctx.save();
   ctx.strokeStyle = accent;
   ctx.lineWidth = 2;
   ctx.setLineDash([7, 5]);
   ctx.strokeRect(b.x - 10, b.y - 10, b.w + 20, b.h + 20);
   ctx.setLineDash([]);
-  if (b.w + b.h > 0) ring(ctx, handle(b), 9, accent);
+  if (b.w + b.h > 0) ring(ctx, handle(b, limits), 9, accent);
   ctx.restore();
 }
-function gesture(tool: Tool, start: Point, b: Rect | null): Tool {
+function gesture(
+  tool: Tool,
+  start: Point,
+  b: Rect | null,
+  limits: Limits,
+): Tool {
   if (!b || tool.name !== "Lasso") return tool;
-  const corner = handle(b);
+  const corner = handle(b, limits);
   const resize =
     b.w + b.h > 0 && Math.hypot(start.x - corner.x, start.y - corner.y) < 18;
   const move =
@@ -87,12 +95,16 @@ export function surface(
   changed: () => void,
   report: (e: unknown) => void,
   signal?: (barrel: boolean) => void,
+  native?: HTMLElement,
 ) {
+  const factor = Math.min(2, Math.max(1, Math.ceil(window.devicePixelRatio)));
+  let viewport: Viewport | undefined;
   const create = (label: string) => {
     const canvas = sheet.createEl("canvas", { attr: { "aria-label": label } });
-    const factor = Math.min(2, Math.max(1, Math.ceil(window.devicePixelRatio)));
-    canvas.width = width * factor;
-    canvas.height = height * factor;
+    if (!native) {
+      canvas.width = width * factor;
+      canvas.height = height * factor;
+    }
     const ctx = canvas.getContext("2d")!;
     ctx.scale(factor, factor);
     return ctx;
@@ -105,17 +117,22 @@ export function surface(
   let hadSelection = false,
     cursor = false;
   let sweepLength = 0;
+  const clearLive = () => {
+    if (viewport)
+      live.clearRect(0, viewport.top, viewport.width, viewport.height);
+    else live.clearRect(0, 0, width, height);
+  };
   const clear = () => {
     sweepLength = 0;
     cursor = false;
     cancelAnimationFrame(frame);
     frame = 0;
-    live.clearRect(0, 0, width, height);
+    clearLive();
   };
   function refresh() {
     clear();
     const page = book.page;
-    if (!rendered || rendered.paper !== page.paper)
+    if (!native && (!rendered || rendered.paper !== page.paper))
       sheet.setAttribute("data-paper", page.paper ?? "dots");
     // A normal stroke adds just one draw operation to the committed layer.
     if (rendered !== page || hadSelection || book.selection.length) {
@@ -130,13 +147,13 @@ export function surface(
         const last = page.strokes[page.strokes.length - 1];
         drawStroke(base, last.points, last.style);
       } else if (rendered && !hadSelection && !book.selection.length)
-        redrawChanges(base, rendered, page);
-      else drawPage(base, page, book.selection);
+        redrawChanges(base, rendered, page, viewport);
+      else drawPage(base, page, book.selection, viewport);
     }
     rendered = page;
     hadSelection = !!book.selection.length;
     box = hadSelection ? bounds(page.strokes, book.selection) : null;
-    if (box) outline(base, box);
+    if (box) outline(base, box, book.limits);
   }
   const erase = () => eraser(prefs.radius, prefs.whole, prefs.highlightsOnly);
   function active() {
@@ -161,8 +178,9 @@ export function surface(
         book.apply(
           t,
           t.name === "Shape"
-            ? shapePoints(prefs.shape, path)
+            ? shapePoints(prefs.shape, path, book.limits)
             : (t.name === "Pen" || t.name === "Highlighter") &&
+                !native &&
                 prefs.autoShape &&
                 !disabled.includes("Shape")
               ? closedShape(path)
@@ -177,11 +195,11 @@ export function surface(
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      live.clearRect(0, 0, width, height);
+      clearLive();
       const last = path[path.length - 1];
       if (!last) return;
       if (t.name === "Move" || t.name === "Resize") {
-        const temp = new Notebook(book.page);
+        const temp = new Notebook(book.page, book.limits);
         temp.selection = book.selection;
         transformSelection(temp, path, t.name === "Resize");
         const selected = new Set(book.selection);
@@ -193,13 +211,14 @@ export function surface(
               strokes: book.page.strokes.filter((s) => !selected.has(s.id)),
             },
             [],
+            viewport,
           );
           rendered = undefined;
         }
         for (const s of temp.page.strokes)
           if (selected.has(s.id)) drawStroke(live, s.points, s.style);
         const rect = bounds(temp.page.strokes, book.selection);
-        if (rect) outline(live, rect);
+        if (rect) outline(live, rect, book.limits);
       } else if (t.name === "Eraser") {
         // Expose the true clipped ink during the drag, without adding undo steps.
         const before = rendered ?? book.page;
@@ -209,8 +228,8 @@ export function surface(
         );
         sweepLength = path.length;
         const after = { ...before, strokes };
-        if (!rendered || hadSelection) drawPage(base, after);
-        else redrawChanges(base, before, after);
+        if (!rendered || hadSelection) drawPage(base, after, [], viewport);
+        else redrawChanges(base, before, after, viewport);
         rendered = after;
         hadSelection = false;
         ring(live, last, prefs.radius, "#ffffff66");
@@ -230,7 +249,7 @@ export function surface(
       } else {
         const points =
           t.name === "Shape" && prefs.shape !== "auto"
-            ? shapePoints(prefs.shape, path)
+            ? shapePoints(prefs.shape, path, book.limits)
             : path;
         drawStroke(
           live,
@@ -240,6 +259,54 @@ export function surface(
       }
     });
   }
+  // Allocate only viewport-sized layers, even for a very long note. Both
+  // layers use the same transform so a pen-up never shifts the stroke.
+  const scroll = native
+    ? scrolling(
+        native,
+        live.canvas,
+        paintViewport,
+        book.page.strokes.reduce(
+          (bottom, s) => Math.max(bottom, extent(s).bottom),
+          0,
+        ),
+      )
+    : undefined;
+  let measuredWidth = 0;
+  function paintViewport() {
+    if (!scroll) return;
+    const w = sheet.clientWidth,
+      h = sheet.clientHeight;
+    if (!w || !h) return;
+    if (w !== measuredWidth) {
+      measuredWidth = w;
+      scroll.fit(fitWidth(w, book.page.strokes));
+    }
+    const zoom = scroll.scale();
+    const density = factor * zoom;
+    const dy = Math.round(scroll.offset() * density);
+    const top = dy / density;
+    if (
+      viewport &&
+      base.canvas.width === w * factor &&
+      base.canvas.height === h * factor &&
+      viewport.width === w / zoom &&
+      viewport.top === top
+    )
+      return;
+    viewport = { width: w / zoom, height: h / zoom, top };
+    for (const ctx of [base, live]) {
+      const canvas = ctx.canvas;
+      if (canvas.width !== w * factor) canvas.width = w * factor;
+      if (canvas.height !== h * factor) canvas.height = h * factor;
+      ctx.setTransform(density, 0, 0, density, 0, -dy);
+    }
+    rendered = undefined;
+    refresh();
+  }
+  const observer = native ? new ResizeObserver(paintViewport) : undefined;
+  observer?.observe(sheet);
+  if (native) paintViewport();
   const unbind = bind(
     live.canvas,
     active,
@@ -247,21 +314,29 @@ export function surface(
     finish,
     refresh,
     {
+      ...scroll?.options,
       eraser: erase,
       signal,
       preview,
-      start: (t, p) => gesture(t, p, box),
+      start: (t, p) => gesture(t, p, box, book.limits),
       hover: (t, p) => {
         if (frame || (!cursor && (!p || t.name !== "Eraser"))) return;
         cursor = !!p && t.name === "Eraser";
-        live.clearRect(0, 0, width, height);
+        clearLive();
         if (p && t.name === "Eraser") ring(live, p, prefs.radius, "#ffffff66");
       },
     },
   );
   return {
     refresh,
+    scrollTop: () => scroll?.offset() ?? 0,
+    restoreScroll(top: number) {
+      scroll?.restore(top);
+      paintViewport();
+    },
     dispose() {
+      observer?.disconnect();
+      scroll?.dispose();
       clear();
       unbind();
     },

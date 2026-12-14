@@ -1,32 +1,46 @@
 # Inkweave
 
-Write by hand in an ordinary Obsidian note. Inkweave 0.4 is a tablet prototype for Obsidian 1.8.7 or later. You can keep editable strokes at the cursor, use your keyboard to enter handwritten text, or add larger sheets with drawing and linking tools.
+Write with a stylus in a regular Obsidian Markdown note. Version 0.5.0 is a tablet prototype for Obsidian 1.8.7 or later. The default **Write** action reads separated printed letters and digits offline. You can review the result before it changes the note. Text and links continue working with the plugin disabled.
 
-## Start in the regular text editor
+## Write in the editor
 
-1. Open a Markdown note in **Editing view**. Live Preview displays the handwriting in the note. Source mode shows the Markdown embed.
-2. Place the cursor between words or on a blank line. Tap **Ink** at the lower right, write with the pen and tap **Insert ink**. The handwriting is cropped and inserted at the original cursor, regardless of where you drew it. Continue typing. Obsidian and your theme control text wrapping and image placement.
-3. To change those strokes, place the cursor immediately after the embed. Run **Inkweave → Edit ink at cursor**. Erasing all strokes and inserting removes that embed. Older SVG files are kept so another note or an Undo can still use them.
-4. For editable words, tap **Handwriting to text**. This focuses the normal editor. Choose **Handwriting** from your keyboard's toolbar or More menu and write in its panel. Availability depends on the installed keyboard and language. Switching with unsaved ink inserts it as ink first. Existing ink and formulas are never automatically transcribed.
-5. To change only the note background, open the note menu or command palette and select **Change note layout**. Choose Default, Dots, Ruled or Grid. This uses Obsidian's `cssclasses` property and preserves unrelated classes. Default removes the plugin's layout classes. The command works even without ink.
+1. Open an ordinary note in Editing view. Put the cursor where the text belongs. Tap **Write** at the lower right or run **Inkweave → Handwriting to text**. From Reading view, Write switches the note to Editing. If the cursor falls inside note properties, the plugin moves insertion to the end.
+2. Print a short phrase with gaps between letters. Leave a larger space between words. Lift the pen and drag vertically with one finger to continue lower down, including on an empty note. You can drag the toolbar by the six dots on its left. Tap **Tour** for a walkthrough. Tap an active tool again or choose **Options** for its settings.
+3. Pause briefly. Check the proposed text at the bottom. Tap immediately after a letter to see alternatives, or edit the field directly with your keyboard. A manual correction stays tied to the original strokes even if you write more. Tap **↻** to replace the correction with a fresh reading of the current selection or all pen strokes.
+4. Choose **Insert text** to insert ordinary Markdown at the cursor. Or choose **Link note** and pick an existing note. For example, linking “derivatives” to Power rule inserts `[[Power rule|derivatives]]`. This creates the connection for Obsidian's graph and backlinks. You can also enter a new `[[Note title]]`, a tag or a formula such as `$y=x^3$` in the field and tap **Insert text**.
+5. Keep writing at the new cursor or tap **Done** to return to normal editing. Use Obsidian's editing, deletion and undo for inserted words. The eraser and palette Undo operate on draft strokes. After insertion, the accepted strokes are removed from the draft. No image or ink file is required to read, search or edit those words.
 
-**Ink** uses the latest pen and eraser settings from the sheet tools. The sheet's Highlights only filter is ignored here. A draft is saved locally after a short pause and on Close. To resume, open Ink again in the same note, or edit the same embed again. Drafts are tied to this device and note path. Insert before renaming, syncing or leaving. A conflicting text change prevents insertion. Close Ink, place the cursor again and resume.
+**Ink draft** pauses recognition. Lasso a word, then tap **Convert to text** to review that selection. Without a selection, all pen strokes are read. Marker strokes remain in the draft. Use the eraser or Lasso → Delete for marks you no longer need. Only the text is inserted. Colours, line widths and spatial arrangements stay in the draft while you work.
+
+**Done** keeps unfinished writing and corrections on this device. Reopen **Write** in the same note to resume. Local drafts use the note path and follow file renames while Inkweave is running. They do not sync. Insert important work before renaming folders, switching devices or removing the plugin. A concurrent text change blocks insertion. Tap Done, check the note, place the cursor and reopen Write.
+
+### Recognition limits
+
+The small offline classifier covers A–Z, a–z and digits. Layout rules group separated print into words and lines and handle simple signs such as +, − and =. Joined handwriting, fractions, superscripts, diagrams and automatic conversion of equations to LaTeX are unreliable or unsupported. Review each result. For connected handwriting, you can use the handwriting panel of a supported keyboard in the review field or the regular editor. Inkweave cannot access Samsung Notes' internal recognition engine.
+
+On 2,480 isolated letters and digits from 20 held-out writers, the first choice matched exactly 75.93% of the time. The correct answer appeared among the first three 94.23% of the time. This experiment did not test complete words, maths, or a Samsung tablet. See [training, attribution and measurements](THIRD_PARTY.md).
+
+### Layout and drawing
+
+Change just the background from the note menu or **Change note layout** command. Choose Default, Dots, Ruled or Grid. This updates the note's `cssclasses` property while preserving unrelated classes.
+
+To deliberately save a picture with editable strokes, use **Insert an ink drawing as an SVG at cursor** in the command palette. This is the previous Ink tool with a separate compact toolbar. Existing SVG snippets still work. Place the cursor at an embed and run **Edit ink at cursor**. The command keeps previous files available for undo and other embeds. To keep a whole page of drawings with ink links, use the optional drawing sheets described below.
 
 ## Try the test vault
 
-Extract **Inkweave-Test-0.4.0.zip** into a fresh folder. In Obsidian, open **Inkweave Test 0.4.0** as a vault. Enable community plugins for this test vault and check that Inkweave is switched on.
+Extract **Inkweave-Test-0.5.0.zip** into a fresh folder. In Obsidian, open **Inkweave Test 0.5.0** as a vault. Enable community plugins for this test vault and check that Inkweave is switched on.
 
 1. Open **Start here** to try the normal text editor. Then open **Calculus practice** in Reading view. Write directly on the dotted paper. Lift the pen away and drag vertically with a finger to scroll.
 2. Try the side button with **Pen** selected. Hold the button, touch down and erase the middle of a line. Look below the sheet for **Button held · Eraser**. Release and keep writing. A hover circle by itself does not confirm that Obsidian received the button event.
 3. Wait for **Saved**, then open **Calculus.canvas**. The board has two regular Markdown file cards connected by an edge. Zoom in and select **Calculus practice**. Where Obsidian renders interactive blocks, you can write on the card. If the host only selects or moves the card, open its note in Reading view. The board background has no freehand tool in Obsidian’s public API.
 
-## Write in your own note
+## Optional drawing sheets
 
-For a full sheet, use **Write here** in Reading view or run that command. This adds one writing area at the end of the note. If the note already has an Inkweave preview on its own line, the command wraps that preview in an `inkweave` code block and keeps the same ink. Switch to Reading view if the source is visible. In Live Preview move the cursor outside the block. On subsequent visits write directly in the block. **Add page** appends another independent sheet at the end of the same note. Use Paper → Default to let the note background show through. Earlier pages keep their paper.
+For a full sheet, use the **Add a drawing sheet** command. This adds one writing area at the end of the note. If the note already has an Inkweave preview on its own line, the command wraps that preview in an `inkweave` code block and keeps the same ink. Switch to Reading view if the source is visible. In Live Preview move the cursor outside the block. On subsequent visits write directly in the block. **Add page** appends another independent sheet at the end of the same note. Use Paper → Default to let the note background show through. Earlier pages keep their paper.
 
 To put that note on an existing Obsidian Canvas, use Canvas’s **Add note from vault** control. Choose the note and resize the card to fit. Use a note card for shared ink. Pasting an ink block into a plain text card is unsupported. Canvas controls placement, zoom and connections. Inkweave renders handwriting inside the note.
 
-The command **Open full-screen pad for a non-inline note** keeps the older preview workflow available. Use **Write here** to convert later.
+The command **Open full-screen pad for a non-inline note** keeps the older preview workflow available. Use **Add a drawing sheet** to convert later.
 
 ## Explore the tools
 
@@ -36,9 +50,9 @@ Outside the tour, pause a mouse or a hover-capable S Pen over a control for a qu
 
 ## Upgrade an existing vault
 
-Back up the vault first. Close Obsidian, extract the plugin ZIP, then copy just `main.js`, `manifest.json` and `styles.css` from its `inkweave` folder into `.obsidian/plugins/inkweave/` in your vault. Enable hidden files in your file manager if necessary. Leave `data.json`, your notes and the vault's top-level `Inkweave/` folder in place. Restart Obsidian and enable Inkweave under Settings → Community plugins. The new reader accepts version 0.1 ink. Earlier plugin builds cannot display the new styles faithfully.
+Back up the vault first. Close Obsidian, extract the plugin ZIP, then copy `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY.md` from its `inkweave` folder into `.obsidian/plugins/inkweave/` in your vault. Enable hidden files in your file manager if necessary. Leave `data.json`, your notes and the vault's top-level `Inkweave/` folder in place. Restart Obsidian and enable Inkweave under Settings → Community plugins. The new reader accepts version 0.1 ink. Earlier plugin builds cannot display the new styles faithfully.
 
-## Write and edit
+## Draw and edit on sheets
 
 - Tap an active tool again or use the sliders icon for options. Choose Brush for pressure-sensitive ink or Fineliner for constant width. Watch the stroke sample while dragging a slider. Use the dock icon to move the toolbar above or below the page. Change colour, width or highlighter opacity. Pin up to four favourite styles across both tools.
 - Hold the S Pen side button while the tip touches the page to erase temporarily. Release it to resume the previous tool. This depends on the device forwarding pointer events. If the button opens a system menu or has no effect, select **Eraser**. Choose Area for partial cuts, Whole stroke for complete strokes, or filter to highlights only. Finger strokes are ignored.

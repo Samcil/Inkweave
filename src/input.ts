@@ -1,8 +1,21 @@
-import { Point, Tool, strokeEraser, width, height } from "./model";
+import {
+  Point,
+  Tool,
+  strokeEraser,
+  width,
+  height,
+  documentLimits,
+} from "./model";
 
 export interface PointerOptions {
   /** Current page bounds in viewport pixels, for ink aligned to a scrolling note. */
   rect?: () => DOMRect;
+  /** Fixed overlay using document CSS pixels rather than the notebook grid. */
+  viewport?: {
+    offset: () => number;
+    scale?: () => number;
+    scrollBy: (dy: number) => void;
+  };
   eraser?: () => Tool;
   /** First pen event and button state transitions, independently of the active tool. */
   signal?: (barrel: boolean) => void;
@@ -20,12 +33,31 @@ type Gesture = {
   resumed: boolean;
 };
 
-function position(ev: PointerEvent, rect: DOMRect, fallback = 0.5): Point {
+function position(
+  ev: PointerEvent,
+  rect: DOMRect,
+  offset?: number,
+  scale = 1,
+  fallback = 0.5,
+): Point {
   const clamp = (value: number, limit: number) =>
     Math.round(Math.max(0, Math.min(limit, value)) * 10) / 10;
   return {
-    x: clamp(((ev.clientX - rect.left) / rect.width) * width, width),
-    y: clamp(((ev.clientY - rect.top) / rect.height) * height, height),
+    x:
+      offset === undefined
+        ? clamp(((ev.clientX - rect.left) / rect.width) * width, width)
+        : clamp(
+            (ev.clientX - rect.left) / scale,
+            Math.min(rect.width / scale, documentLimits.width),
+          ),
+    y:
+      offset === undefined
+        ? clamp(((ev.clientY - rect.top) / rect.height) * height, height)
+        : Math.min(
+            documentLimits.height,
+            offset +
+              clamp((ev.clientY - rect.top) / scale, rect.height / scale),
+          ),
     p:
       ev.pointerType === "pen" && ev.pressure > 0
         ? Math.min(1, Math.round(ev.pressure * 100) / 100)
@@ -71,8 +103,7 @@ function scrollTarget(canvas: HTMLCanvasElement) {
 
 type FingerDrag = {
   id: number;
-  target: HTMLElement;
-  scale: number;
+  scrollBy: (dy: number) => void;
   x: number;
   y: number;
   scrolling: boolean;
@@ -94,27 +125,36 @@ export function bind(
   const pageRect = options.rect ?? (() => canvas.getBoundingClientRect());
   let gesture: Gesture | undefined;
   let finger: FingerDrag | undefined;
+  let lastHover = -Infinity;
+  function inlineScroll() {
+    const target = scrollTarget(canvas);
+    if (!target) return;
+    // Canvas cards can be zoomed. Convert viewport deltas to scroll units.
+    const scale =
+      target.getBoundingClientRect().height / target.offsetHeight || 1;
+    return (dy: number) => {
+      target.scrollTop += dy / scale;
+    };
+  }
 
   function touchStart(e: PointerEvent) {
     if (
       finger ||
       gesture ||
-      lastSignal !== undefined ||
+      // A WebView may send no pointerleave when a hovering pen disappears.
+      // Suppress fresh hover activity but never permanently lock out a finger.
+      (e.timeStamp ?? performance.now()) - lastHover < 200 ||
       e.isPrimary === false ||
       broadContact(e)
     ) {
       finger = undefined;
       return;
     }
-    const target = scrollTarget(canvas);
-    if (!target) return;
-    // Canvas cards can be zoomed. Convert viewport deltas to scroll units.
-    const scale =
-      target.getBoundingClientRect().height / target.offsetHeight || 1;
+    const scrollBy = options.viewport?.scrollBy ?? inlineScroll();
+    if (!scrollBy) return;
     finger = {
       id: e.pointerId,
-      target,
-      scale,
+      scrollBy,
       x: e.clientX,
       y: e.clientY,
       scrolling: false,
@@ -137,7 +177,7 @@ export function bind(
       }
       finger.scrolling = true;
     }
-    finger.target.scrollTop += dy / finger.scale;
+    finger.scrollBy(dy);
     finger.y = e.clientY;
   }
 
@@ -156,6 +196,7 @@ export function bind(
   }
   function resetPen() {
     barrelHover = undefined;
+    lastHover = -Infinity;
     if (lastSignal) signal(false);
     lastSignal = undefined;
   }
@@ -167,25 +208,37 @@ export function bind(
     cursor = undefined;
   }
   function hover(e: PointerEvent, temporary: boolean) {
-    if (e.pointerType === "pen")
+    if (e.pointerType === "pen") {
       barrelHover = temporary ? e.pointerId : undefined;
+      lastHover = e.timeStamp ?? performance.now();
+    }
     if (!options.hover) return;
     const tool = resolve(temporary);
     if (!enabled(tool)) return clearHover();
     cursor = tool;
     const rect = pageRect();
     if (!rect.width || !rect.height) return clearHover();
-    options.hover(tool, position(e, rect));
+    options.hover(
+      tool,
+      position(
+        e,
+        rect,
+        options.viewport?.offset(),
+        options.viewport?.scale?.(),
+      ),
+    );
   }
 
   function append(stroke: Gesture, e: PointerEvent, preview: boolean) {
     const rect = pageRect();
     if (!rect.width || !rect.height) return;
+    const offset = options.viewport?.offset();
+    const scale = options.viewport?.scale?.();
     const path = stroke.path;
     const length = path.length;
     function sample(ev: PointerEvent) {
       const prev = path[path.length - 1];
-      const next = position(ev, rect, prev?.p);
+      const next = position(ev, rect, offset, scale, prev?.p);
       if (prev?.x !== next.x || prev.y !== next.y) path.push(next);
     }
     e.getCoalescedEvents?.()?.forEach(sample);
@@ -200,7 +253,12 @@ export function bind(
     if (!rect.width || !rect.height) return;
     clearHover();
     barrelHover = undefined;
-    const first = position(e, rect);
+    const first = position(
+      e,
+      rect,
+      options.viewport?.offset(),
+      options.viewport?.scale?.(),
+    );
     gesture = {
       id: e.pointerId,
       tool: options.start?.(tool, first) ?? tool,
@@ -274,6 +332,7 @@ export function bind(
     if (gesture && gesture.id !== e.pointerId) return;
     if (e.pointerType === "pen") {
       barrelHover = undefined;
+      lastHover = -Infinity;
       signal(false);
     }
     if (gesture) {

@@ -22,6 +22,11 @@ export type Page = {
 };
 export const width = 1200,
   height = 800;
+export type Limits = Readonly<{ width: number; height: number }>;
+export const sheetLimits: Limits = { width, height };
+// Native coordinates use CSS pixels in the entire document. These are
+// validation bounds only, never dimensions for an allocated canvas.
+export const documentLimits: Limits = { width: 32768, height: 16_000_000 };
 export const uid = () => crypto.randomUUID();
 export function blank(): Page {
   return { version: 1, id: uid(), strokes: [], regions: [] };
@@ -43,7 +48,11 @@ export function validStyle(style: Style): boolean {
   );
 }
 
-export function decode(raw: string, id: string): Page {
+export function decode(
+  raw: string,
+  id: string,
+  { width, height }: Limits = sheetLimits,
+): Page {
   const page: Page = JSON.parse(raw);
   const ids = new Set<string>();
   const unique = (key: string) =>
@@ -134,7 +143,10 @@ export class Notebook {
   history: Page[] = [];
   future: Page[] = [];
   selection: string[] = [];
-  constructor(public page: Page) {}
+  constructor(
+    public page: Page,
+    readonly limits: Limits = sheetLimits,
+  ) {}
   apply(tool: Tool, path: Point[]) {
     if (!path.length) return;
     const { strokes, selection } = tool.finish(this.page.strokes, path);
@@ -158,6 +170,7 @@ export class Notebook {
   }
 
   duplicate() {
+    const { width, height } = this.limits;
     const box = bounds(this.page.strokes, this.selection);
     if (!box) return;
     this.place(
@@ -176,6 +189,7 @@ export class Notebook {
     const box = bounds(this.page.strokes, this.selection);
     if (!box || ![dx, dy, scale].every(Number.isFinite) || scale <= 0) return;
     const { x, y, w, h } = box;
+    const { width, height } = this.limits;
     const factor = Math.min(scale, width / w, height / h);
     const left = clamp(x + dx, width - w * factor),
       top = clamp(y + dy, height - h * factor);

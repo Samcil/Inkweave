@@ -19,6 +19,7 @@ export async function recover(
   file: TFile,
   page: Page,
   links?: Map<string, string>,
+  correction?: string,
 ) {
   const path = folder + "/Recovery-" + crypto.randomUUID() + ".json";
   await ensureFolder(vault);
@@ -26,6 +27,7 @@ export async function recover(
     path,
     JSON.stringify({
       note: file.path,
+      correction,
       page,
       links: links ? Object.fromEntries(links) : undefined,
     }),

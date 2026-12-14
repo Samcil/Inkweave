@@ -9,7 +9,8 @@ import {
   PluginSettingTab,
   Setting,
 } from "obsidian";
-import { startInk, handwriting } from "./editor";
+import { transcribe, moveDraft } from "./transcribe";
+import { startInk } from "./editor";
 import { InkBlock, InlinePages } from "./inline";
 import { Notebook } from "./model";
 import { readPrefs, defaults } from "./preferences";
@@ -51,7 +52,8 @@ export default class Inkweave extends Plugin {
   private pad?: Pad;
   private pages!: InlinePages;
   private opening = false;
-  private ink?: Awaited<ReturnType<typeof startInk>>;
+  private ink?:
+    Awaited<ReturnType<typeof startInk>> | ReturnType<typeof transcribe>;
   private loadingInk = false;
   private unloaded = false;
   private launchers = new Map<MarkdownView, HTMLElement>();
@@ -111,7 +113,7 @@ export default class Inkweave extends Plugin {
     const active = () => workspace.getActiveViewOfType(MarkdownView);
     this.addCommand({
       id: "editor-ink",
-      name: "Write ink at cursor",
+      name: "Insert an ink drawing as an SVG at cursor",
       callback: () => this.begin(active()),
     });
     this.addCommand({
@@ -125,8 +127,14 @@ export default class Inkweave extends Plugin {
       callback: () => this.text(active()),
     });
     const open = () => this.write(workspace.getActiveViewOfType(MarkdownView));
-    this.addCommand({ id: "write-inline", name: "Write here", callback: open });
-    this.addRibbonIcon("pen-tool", "Write here", open);
+    this.addCommand({
+      id: "write-inline",
+      name: "Add a drawing sheet",
+      callback: open,
+    });
+    this.addRibbonIcon("pen-tool", "Handwriting to text", () =>
+      this.text(active()),
+    );
     this.addCommand({
       id: "write",
       name: "Open full-screen pad for a non-inline note",
@@ -136,13 +144,24 @@ export default class Inkweave extends Plugin {
     this.addSettingTab(new Options(this.app, this));
     this.registerEvent(workspace.on("layout-change", () => this.attach()));
     this.registerEvent(workspace.on("file-open", () => this.attach()));
+    this.registerEvent(workspace.on("active-leaf-change", () => this.attach()));
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        try {
+          moveDraft(this.app, oldPath, file.path);
+        } catch (error) {
+          report(error);
+        }
+      }),
+    );
     workspace.onLayoutReady(() => this.attach());
   }
   async begin(view: MarkdownView | null, edit = false) {
     if (!view || view.getMode() !== "source")
       return void new Notice("Switch to Editing view first.");
     if (this.loadingInk) return;
-    if (this.ink?.view === view && this.ink.current()) return;
+    if (this.ink?.view === view && this.ink.current() && "text" in this.ink)
+      return;
     if (this.ink && !this.ink.dispose()) return;
     this.loadingInk = true;
     try {
@@ -163,11 +182,44 @@ export default class Inkweave extends Plugin {
       this.loadingInk = false;
     }
   }
-  text(view: MarkdownView | null) {
-    if (!view || view.getMode() !== "source")
-      return void new Notice("Switch to Editing view first.");
-    if (this.ink?.view === view) return this.ink.text();
-    handwriting(view);
+  async text(view: MarkdownView | null) {
+    if (!view?.file) return void new Notice("Open a Markdown note first.");
+    if (this.loadingInk || this.unloaded) return;
+    if (this.ink?.view === view && this.ink.current() && !("text" in this.ink))
+      return;
+    if (this.ink && !this.ink.dispose()) return;
+    this.loadingInk = true;
+    try {
+      if (view.getMode() !== "source") {
+        const { leaf, file } = view;
+        const state = leaf.getViewState();
+        await leaf.setViewState({
+          ...state,
+          state: { ...state.state, mode: "source" },
+        });
+        if (
+          this.unloaded ||
+          !(leaf.view instanceof MarkdownView) ||
+          leaf.view.file !== file
+        )
+          return;
+        view = leaf.view;
+      }
+      this.ink = transcribe(
+        this.app,
+        view,
+        this.prefs,
+        this.disabled,
+        () => {
+          this.ink = undefined;
+        },
+        () => this.persist().catch(report),
+      );
+    } catch (error) {
+      report(error);
+    } finally {
+      this.loadingInk = false;
+    }
   }
   attach() {
     if (this.ink && !this.ink.current()) this.ink.dispose(true);
@@ -190,13 +242,7 @@ export default class Inkweave extends Plugin {
         button.append(label);
         button.onclick = run;
       };
-      if (source) {
-        add("Ink", "pen-tool", () => this.begin(view));
-        add("Handwriting to text", "keyboard", () => this.text(view));
-      } else
-        add("Write here", "pen-tool", () =>
-          view.getMode() === "source" ? this.begin(view) : this.write(view),
-        );
+      add("Write", "pen-tool", () => this.text(view));
       this.launchers.set(view, group);
     });
     for (const [view, b] of this.launchers)
