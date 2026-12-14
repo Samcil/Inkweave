@@ -6,6 +6,9 @@ export type Prefs = {
   highlighter: Style;
   radius: number;
   whole: boolean;
+  rectangle: boolean;
+  partial: boolean;
+  autoShape: boolean;
   highlightsOnly: boolean;
   shape: Shape;
   favourites: Style[];
@@ -16,6 +19,9 @@ export const defaults = (): Prefs => ({
   highlighter: { kind: "highlighter", color: "#ffcb23", size: 28 },
   radius: 12,
   whole: false,
+  rectangle: false,
+  partial: false,
+  autoShape: true,
   highlightsOnly: false,
   shape: "auto",
   favourites: [],
@@ -30,6 +36,9 @@ export function readPrefs(data: Partial<Prefs> = {}): Prefs {
     prefs.favourites = data.favourites.filter(validStyle).slice(0, 4);
   if (typeof data.radius === "number" && data.radius >= 2 && data.radius <= 60)
     prefs.radius = data.radius;
+  prefs.rectangle = data.rectangle === true;
+  prefs.partial = data.partial === true;
+  prefs.autoShape = data.autoShape !== false;
   prefs.whole = data.whole === true;
   prefs.highlightsOnly = data.highlightsOnly === true;
   if (

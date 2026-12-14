@@ -1,5 +1,7 @@
 import {
   App,
+  TFile,
+  FuzzySuggestModal,
   MarkdownView,
   setIcon,
   Plugin,
@@ -7,17 +9,51 @@ import {
   PluginSettingTab,
   Setting,
 } from "obsidian";
+import { startInk, handwriting } from "./editor";
 import { InkBlock, InlinePages } from "./inline";
 import { Notebook } from "./model";
 import { readPrefs, defaults } from "./preferences";
 import { Storage } from "./storage";
 import { Pad, report } from "./pad";
+import { Layout, setLayout } from "./layout";
+
+class LayoutPicker extends FuzzySuggestModal<Layout> {
+  constructor(
+    app: App,
+    private file: TFile,
+  ) {
+    super(app);
+    this.setPlaceholder("Choose the layout for this note…");
+  }
+  getItems(): Layout[] {
+    return ["default", "dots", "ruled", "grid"];
+  }
+  getItemText(item: Layout) {
+    return item === "default"
+      ? "Default · Obsidian"
+      : item[0].toUpperCase() + item.slice(1);
+  }
+  async onChooseItem(item: Layout) {
+    try {
+      await this.app.fileManager.processFrontMatter(this.file, (properties) =>
+        setLayout(properties, item),
+      );
+      new Notice("Note layout · " + this.getItemText(item));
+    } catch (error) {
+      report(error);
+    }
+  }
+}
+
 export default class Inkweave extends Plugin {
   disabled: string[] = [];
   prefs = defaults();
   private pad?: Pad;
   private pages!: InlinePages;
   private opening = false;
+  private ink?: Awaited<ReturnType<typeof startInk>>;
+  private loadingInk = false;
+  private unloaded = false;
   private launchers = new Map<MarkdownView, HTMLElement>();
   async persist() {
     await this.saveData({ disabled: this.disabled, prefs: this.prefs });
@@ -47,7 +83,46 @@ export default class Inkweave extends Plugin {
       );
     });
     this.registerDomEvent(document, "visibilitychange", () => {
-      if (document.hidden) this.pages.flush();
+      if (document.hidden) {
+        this.pages.flush();
+        this.ink?.backup();
+      }
+    });
+    this.addCommand({
+      id: "note-layout",
+      name: "Change note layout",
+      callback: () => {
+        const file = workspace.getActiveViewOfType(MarkdownView)?.file;
+        if (file) new LayoutPicker(this.app, file).open();
+        else new Notice("Open a Markdown note first.");
+      },
+    });
+    this.registerEvent(
+      workspace.on("file-menu", (menu, file) => {
+        if (file instanceof TFile && file.extension === "md")
+          menu.addItem((item) =>
+            item
+              .setTitle("Change note layout")
+              .setIcon("book-open")
+              .onClick(() => new LayoutPicker(this.app, file).open()),
+          );
+      }),
+    );
+    const active = () => workspace.getActiveViewOfType(MarkdownView);
+    this.addCommand({
+      id: "editor-ink",
+      name: "Write ink at cursor",
+      callback: () => this.begin(active()),
+    });
+    this.addCommand({
+      id: "editor-edit",
+      name: "Edit ink at cursor",
+      callback: () => this.begin(active(), true),
+    });
+    this.addCommand({
+      id: "editor-text",
+      name: "Handwriting to text",
+      callback: () => this.text(active()),
     });
     const open = () => this.write(workspace.getActiveViewOfType(MarkdownView));
     this.addCommand({ id: "write-inline", name: "Write here", callback: open });
@@ -63,20 +138,66 @@ export default class Inkweave extends Plugin {
     this.registerEvent(workspace.on("file-open", () => this.attach()));
     workspace.onLayoutReady(() => this.attach());
   }
+  async begin(view: MarkdownView | null, edit = false) {
+    if (!view || view.getMode() !== "source")
+      return void new Notice("Switch to Editing view first.");
+    if (this.loadingInk) return;
+    if (this.ink?.view === view && this.ink.current()) return;
+    if (this.ink && !this.ink.dispose()) return;
+    this.loadingInk = true;
+    try {
+      this.ink = await startInk(
+        this.app,
+        view,
+        this.prefs,
+        this.disabled,
+        edit,
+        () => {
+          this.ink = undefined;
+        },
+      );
+      if (this.unloaded || !this.ink.current()) this.ink.dispose(true);
+    } catch (error) {
+      report(error);
+    } finally {
+      this.loadingInk = false;
+    }
+  }
+  text(view: MarkdownView | null) {
+    if (!view || view.getMode() !== "source")
+      return void new Notice("Switch to Editing view first.");
+    if (this.ink?.view === view) return this.ink.text();
+    handwriting(view);
+  }
   attach() {
+    if (this.ink && !this.ink.current()) this.ink.dispose(true);
     const views = new Set<MarkdownView>();
     this.app.workspace.iterateAllLeaves(({ view }) => {
       if (!(view instanceof MarkdownView)) return;
       views.add(view);
-      if (this.launchers.get(view)?.isConnected) return;
-      const button = view.containerEl.createEl("button", {
-        cls: "iw-write",
-        attr: { "aria-label": "Write here" },
-      });
-      setIcon(button, "pen-tool");
-      button.append("Write here");
-      button.onclick = () => this.write(view);
-      this.launchers.set(view, button);
+      const source = view.getMode() === "source";
+      const old = this.launchers.get(view);
+      if (old?.isConnected && old.dataset.source === String(source)) return;
+      old?.remove();
+      const group = view.containerEl.createDiv("iw-launchers");
+      group.dataset.source = String(source);
+      const add = (label: string, icon: string, run: () => void) => {
+        const button = group.createEl("button", {
+          cls: "iw-write",
+          attr: { type: "button", "aria-label": label, title: label },
+        });
+        setIcon(button, icon);
+        button.append(label);
+        button.onclick = run;
+      };
+      if (source) {
+        add("Ink", "pen-tool", () => this.begin(view));
+        add("Handwriting to text", "keyboard", () => this.text(view));
+      } else
+        add("Write here", "pen-tool", () =>
+          view.getMode() === "source" ? this.begin(view) : this.write(view),
+        );
+      this.launchers.set(view, group);
     });
     for (const [view, b] of this.launchers)
       if (!views.has(view)) {
@@ -109,6 +230,7 @@ export default class Inkweave extends Plugin {
         return;
       }
       if (inline) {
+        if (!store.original) book.page.paper = "default";
         await store.save(book.page, true);
         new Notice("Ink ready. Use Reading view if you see the code block.");
         return;
@@ -134,6 +256,8 @@ export default class Inkweave extends Plugin {
     }
   }
   onunload() {
+    this.unloaded = true;
+    this.ink?.dispose(true);
     this.pages.flush();
     this.pad?.close();
     for (const button of this.launchers.values()) button.remove();

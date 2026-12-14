@@ -7,6 +7,8 @@ import {
   eraser,
   Notebook,
   pen,
+  rectanglePath,
+  selectionTool,
   Style,
   tools,
 } from "../src/model";
@@ -154,4 +156,50 @@ test("reject invalid style and paper metadata during loading", () => {
     () => decode(JSON.stringify({ ...page, paper: "bad" }), page.id),
     /Invalid/,
   );
+});
+
+test("rectangle follows drag endpoints in either direction and includes boundary dots", () => {
+  const b = example();
+  b.apply(pen(), [q(40, 40)]);
+  b.apply(pen(), [q(45, 50), q(60, 55)]);
+  b.apply(pen(), [q(35, 55), q(45, 70)]); // bounding boxes overlap, lines never touch
+  const [crossing, dot, line] = b.page.strokes;
+  const path = [q(60, 60), q(80, 10), q(40, 40)];
+  assert.deepEqual(rectanglePath(path), [
+    q(60, 60),
+    q(40, 60),
+    q(40, 40),
+    q(60, 40),
+  ]);
+  assert.deepEqual(rectanglePath([]), []);
+  for (const drag of [path, path.slice().reverse()]) {
+    b.apply(selectionTool(true, true), drag);
+    assert.deepEqual(b.selection, [crossing.id, dot.id, line.id]);
+    b.apply(selectionTool(true, false), drag);
+    assert.deepEqual(b.selection, [dot.id, line.id]);
+  }
+  b.apply(selectionTool(true, false), [q(15, 50)]);
+  assert.deepEqual(b.selection, [crossing.id]);
+});
+test("full lasso detects excursions across a concave notch between samples", () => {
+  const b = new Notebook(blank());
+  const loop = [
+    q(0, 0),
+    q(100, 0),
+    q(100, 100),
+    q(60, 100),
+    q(60, 30),
+    q(40, 30),
+    q(40, 100),
+    q(0, 100),
+  ];
+  b.apply(pen(), [q(20, 60), q(80, 60)]);
+  b.apply(pen(), [q(20, 60), q(40, 30), q(60, 30), q(80, 60)]);
+  b.apply(pen(), [q(50, 70)]);
+  b.apply(pen(), [q(40, 100)]);
+  const [crossing, along, , corner] = b.page.strokes;
+  b.apply(selectionTool(false, false), loop);
+  assert.deepEqual(b.selection, [along.id, corner.id]);
+  b.apply(selectionTool(false, true), loop);
+  assert.deepEqual(b.selection, [crossing.id, along.id, corner.id]);
 });

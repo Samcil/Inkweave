@@ -121,6 +121,7 @@ export function mountEditor(
   const signal = status.createDiv("iw-signal");
   const sync = status.createDiv("iw-sync");
   signal.setAttribute("role", "status");
+  sync.setAttribute("role", "status");
   let detected = false;
   const regions = root.createDiv("iw-regions");
   regions.hidden = true;
@@ -227,7 +228,9 @@ export function mountEditor(
     const help = {
       Pen: "Tap Pen again for colours, width and favourites",
       Highlighter: "Tap Highlighter again to customise the marker",
-      Lasso: "Tap a stroke or circle several to select",
+      Lasso: prefs.rectangle
+        ? "Drag a box to select ink"
+        : "Tap a stroke or circle several to select",
       Shape:
         prefs.shape === "auto"
           ? "Sketch a line, rectangle, triangle or ellipse"

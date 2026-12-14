@@ -3,7 +3,7 @@ import * as assert from "node:assert/strict";
 import { bind } from "../src/input";
 import { Point, Tool, tools } from "../src/model";
 
-function setup(allowEraser = true) {
+function setup(allowEraser = true, rect?: () => DOMRect) {
   const captures = new Set<number>();
   const canvas = {
     setPointerCapture(id: number) {
@@ -25,6 +25,7 @@ function setup(allowEraser = true) {
   const strokes: { tool: Tool; path: Point[] }[] = [];
   const previews: number[] = [];
   const signals: boolean[] = [];
+  const hoverPoints: Point[] = [];
   const hovers: (string | null)[] = [];
   const eraser = { ...tools[2], name: "precision" };
   let cancelled = 0;
@@ -35,9 +36,13 @@ function setup(allowEraser = true) {
     (tool, path) => strokes.push({ tool, path }),
     () => cancelled++,
     {
+      rect,
       eraser: () => eraser,
       signal: (active) => signals.push(active),
-      hover: (tool, p) => hovers.push(p ? tool.name : null),
+      hover: (tool, p) => {
+        if (p) hoverPoints.push(p);
+        hovers.push(p ? tool.name : null);
+      },
       preview: (_, path) => previews.push(path.length),
       start: (tool, p) => (p.x === 100 ? tools[1] : tool),
     },
@@ -70,6 +75,7 @@ function setup(allowEraser = true) {
     strokes,
     previews,
     signals,
+    hoverPoints,
     hovers,
     eraser,
     captures,
@@ -247,4 +253,113 @@ test("pen leaving mid-contact without pointerup cannot strand eraser mode", () =
     strokes.map((s) => s.tool),
     [tools[0]],
   );
+});
+
+function inline(scale = 1) {
+  const input = setup();
+  const target = {
+    scrollHeight: 1600,
+    clientHeight: 400,
+    offsetHeight: 400,
+    scrollTop: 100,
+    getBoundingClientRect: () => ({ height: 400 * scale }),
+  };
+  const frame = {
+    // A clipped ancestor inside a scrolling note must not swallow the drag.
+    parentElement: {
+      scrollHeight: 1400,
+      clientHeight: 300,
+      parentElement: target,
+    },
+    ownerDocument: {
+      defaultView: {
+        getComputedStyle: (el: unknown) => ({
+          overflowY: el === target ? "auto" : "hidden",
+        }),
+      },
+    },
+  };
+  Object.assign(input.canvas, {
+    closest: (selector: string) => (selector === ".iw-inline" ? frame : null),
+  });
+  const touch = { pointerType: "touch", pointerId: 42, isPrimary: true };
+  return { ...input, target, touch };
+}
+
+test("one finger moves the nearest inline scroller in its own coordinates without ink", () => {
+  const { down, move, up, touch, target, strokes, previews } = inline(0.5);
+  down(touch);
+  move({ ...touch, clientY: 77 });
+  assert.equal(target.scrollTop, 100);
+  move({ ...touch, clientY: 50 });
+  assert.equal(target.scrollTop, 160);
+  move({ ...touch, clientY: 65 });
+  up(touch);
+  move({ ...touch, clientY: 20 });
+  assert.equal(target.scrollTop, 130);
+  assert.deepEqual(strokes, []);
+  assert.deepEqual(previews, []);
+});
+
+test("broad contacts, horizontal swipes, multiple contacts and cancelled drags do not pan", () => {
+  const { canvas, event, down, move, up, touch, target } = inline();
+  down({ ...touch, width: 65 });
+  move({ ...touch, clientY: 40 });
+  up(touch);
+  down(touch);
+  move({ ...touch, clientX: 165, clientY: 65 });
+  move({ ...touch, clientY: 40 });
+  up(touch);
+  down(touch);
+  down({ ...touch, pointerId: 43, isPrimary: false });
+  move({ ...touch, clientY: 40 });
+  up(touch);
+  down(touch);
+  canvas.onpointercancel!(event(touch));
+  move({ ...touch, clientY: 40 });
+  assert.equal(target.scrollTop, 100);
+});
+
+test("pen proximity disarms an existing drag and vertical pen strokes never pan", () => {
+  const { canvas, event, down, move, up, touch, target, strokes } = inline();
+  down(touch);
+  move({ buttons: 0, pressure: 0 });
+  move({ ...touch, clientY: 60 });
+  up(touch);
+  down(touch);
+  move({ ...touch, clientY: 50 });
+  down();
+  move({ clientY: 240 });
+  move({ ...touch, clientY: 10 });
+  up({ clientY: 240 });
+  up(touch);
+  assert.equal(strokes.length, 1);
+  assert.deepEqual(
+    strokes[0].path.map((p) => p.y),
+    [60, 380],
+  );
+  assert.equal(target.scrollTop, 100);
+  canvas.onpointerleave!(event({ buttons: 0, pressure: 0 }));
+  down(touch);
+  move({ ...touch, clientY: 60 });
+  assert.equal(target.scrollTop, 120);
+});
+
+test("custom viewport maps hover, contact and subsequent samples as the note scrolls", () => {
+  const rect = { left: 30, top: 100, width: 900, height: 600 };
+  const { move, down, up, hoverPoints, strokes } = setup(
+    true,
+    () => rect as DOMRect,
+  );
+  move({ buttons: 0, pressure: 0, clientX: 120, clientY: 160 });
+  down({ clientX: 180, clientY: 160 });
+  rect.top = 40;
+  move({ clientX: 210, clientY: 160 });
+  up({ clientX: 240, clientY: 190 });
+  assert.deepEqual(hoverPoints, [{ x: 120, y: 80, p: 0.5 }]);
+  assert.deepEqual(strokes[0].path, [
+    { x: 200, y: 80, p: 0.4 },
+    { x: 240, y: 160, p: 0.4 },
+    { x: 280, y: 200, p: 0.4 },
+  ]);
 });

@@ -6,13 +6,14 @@ import {
   Page,
   pen,
   eraser,
-  lasso,
+  selectionTool,
+  rectanglePath,
   bounds,
   width,
   height,
 } from "./model";
 import { drawPage, drawStroke, redrawChanges } from "./render";
-import { shapePoints } from "./shapes";
+import { closedShape, shapePoints } from "./shapes";
 import type { Prefs } from "./preferences";
 
 type Rect = NonNullable<ReturnType<typeof bounds>>;
@@ -114,6 +115,8 @@ export function surface(
   function refresh() {
     clear();
     const page = book.page;
+    if (!rendered || rendered.paper !== page.paper)
+      sheet.setAttribute("data-paper", page.paper ?? "dots");
     // A normal stroke adds just one draw operation to the committed layer.
     if (rendered !== page || hadSelection || book.selection.length) {
       if (
@@ -143,7 +146,7 @@ export function surface(
       case "Shape":
         return { ...pen({ ...prefs.pen }), name: "Shape" };
       case "Lasso":
-        return lasso;
+        return selectionTool(prefs.rectangle, prefs.partial);
       case "Eraser":
         return erase();
       default:
@@ -157,7 +160,13 @@ export function surface(
       else
         book.apply(
           t,
-          t.name === "Shape" ? shapePoints(prefs.shape, path) : path,
+          t.name === "Shape"
+            ? shapePoints(prefs.shape, path)
+            : (t.name === "Pen" || t.name === "Highlighter") &&
+                prefs.autoShape &&
+                !disabled.includes("Shape")
+              ? closedShape(path)
+              : path,
         );
     } catch (e) {
       report(e);
@@ -208,7 +217,8 @@ export function surface(
       } else if (t.name === "Lasso") {
         live.save();
         live.beginPath();
-        for (const q of path) live.lineTo(q.x, q.y);
+        for (const q of prefs.rectangle ? rectanglePath(path) : path)
+          live.lineTo(q.x, q.y);
         live.closePath();
         live.fillStyle = "#00968018";
         live.fill();

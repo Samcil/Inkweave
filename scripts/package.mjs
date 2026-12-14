@@ -37,6 +37,21 @@ try {
   plugin(join(tmp, id));
   plugin(join(config, "plugins", id));
   writeFileSync(join(config, "community-plugins.json"), JSON.stringify([id]));
+  writeFileSync(
+    join(tmp, vault, "Start here.md"),
+    [
+      "Switch this note to **Editing view** and place the cursor after the next sentence.",
+      "",
+      "My handwritten answer goes here.",
+      "",
+      "1. Tap **Ink**, write with your pen and tap **Insert ink**. Continue typing beside the result.",
+      "2. Tap **Handwriting to text**. Choose Handwriting in your keyboard and write a few words. They should appear as editable text.",
+      "3. In the note menu, try **Change note layout**. Switch from Grid to Default.",
+      "",
+      "For a full page with a guided tour, open [[Calculus practice]] in Reading view.",
+      "",
+    ].join("\n"),
+  );
   const page = model.blank();
   const assets = join(tmp, vault, "Inkweave");
   mkdirSync(assets);
@@ -95,6 +110,8 @@ try {
       "With **Pen** selected, hold the S Pen button and rub across part of a letter. Look for **Button held · Eraser**. Release and keep writing.",
       "",
       "If you only see **Pen detected**, tap **Eraser**. Tap it again for **Area** or **Whole stroke**.",
+      "",
+      "Drag with one finger to scroll when the pen is away. Tap **Add page** for another sheet. Tap **Save** to check the vault.",
       "",
       "Circle your answer with **Lasso**, choose **Link note** and select **Power rule**. Wait for **Saved**. Open [[Calculus.canvas|Calculus]] to see both notes on one board.",
       "",

@@ -58,6 +58,15 @@ function inside(q: Point, path: Point[]) {
   for (let i = 0, j = path.length - 1; i < path.length; j = i++) {
     const a = path[i],
       b = path[j];
+    // Treat the boundary as part of the selection, including single dots.
+    if (
+      Math.min(a.x, b.x) <= q.x &&
+      q.x <= Math.max(a.x, b.x) &&
+      Math.min(a.y, b.y) <= q.y &&
+      q.y <= Math.max(a.y, b.y) &&
+      Math.abs(side(a, b, q)) < 1e-8
+    )
+      return true;
     if (
       a.y > q.y !== b.y > q.y &&
       q.x < ((b.x - a.x) * (q.y - a.y)) / (b.y - a.y) + a.x
@@ -71,12 +80,17 @@ function side(a: Point, b: Point, p: Point) {
   return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
 }
 
-// Include sparse straight lines whose endpoints are outside the loop.
-function overlaps(path: Point[], points: Point[]) {
-  if (inside(points[0], path)) return true;
+// Stroke segments may cross the boundary even if neither sample is near it.
+// For full containment a segment can also leave and re-enter a concave loop.
+function matches(path: Point[], points: Point[], partial: boolean) {
+  if (inside(points[0], path) === partial) return partial;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1],
       b = points[i];
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    if (!dx && !dy) continue;
+    const cuts: number[] = [];
     for (let j = 0, k = path.length - 1; j < path.length; k = j++) {
       const c = path[k],
         d = path[j];
@@ -87,31 +101,75 @@ function overlaps(path: Point[], points: Point[]) {
         Math.min(a.y, b.y) > Math.max(c.y, d.y)
       )
         continue;
+      const ac = side(a, b, c),
+        ad = side(a, b, d);
+      if (ac * ad > 0) continue;
+      const ca = side(c, d, a),
+        cb = side(c, d, b);
+      if (ca * cb > 0) continue;
+      if (partial) return true;
+      if (ca !== cb) cuts.push(ca / (ca - cb));
+      else {
+        // Collinear boundary. Include both ends of the shared span.
+        for (const p of [c, d])
+          cuts.push(clamp(dx ? (p.x - a.x) / dx : (p.y - a.y) / dy, 1));
+      }
+    }
+    if (!cuts.length) continue;
+    // Membership is constant between successive intersections. Sampling
+    // those intervals handles vertex hits and boundary-following strokes.
+    cuts.sort((l, r) => l - r);
+    cuts.push(1);
+    let from = 0;
+    for (const to of cuts) {
+      const t = (from + to) / 2;
       if (
-        side(a, b, c) * side(a, b, d) <= 0 &&
-        side(c, d, a) * side(c, d, b) <= 0
+        to > from &&
+        !inside({ x: a.x + dx * t, y: a.y + dy * t, p: a.p }, path)
       )
-        return true;
+        return false;
+      from = to;
     }
   }
-  return false;
+  return !partial;
 }
 
-export function select(strokes: Stroke[], path: Point[]) {
+export function rectanglePath(path: Point[]): Point[] {
+  if (!path.length) return [];
+  const a = path[0],
+    b = path[path.length - 1];
+  return [a, { ...a, x: b.x }, b, { ...b, x: a.x }];
+}
+
+export function select(
+  strokes: Stroke[],
+  path: Point[],
+  rectangle = false,
+  partial = true,
+) {
   const start = path[0];
   if (!start) return [];
   if (path.some((p) => Math.hypot(p.x - start.x, p.y - start.y) > 6)) {
-    const loop = extent({ id: "", points: path });
+    const outline = rectangle ? rectanglePath(path) : path;
+    const loop = extent({ id: "", points: outline });
     return strokes
       .filter((s) => {
         const b = extent(s);
-        return (
-          b.right >= loop.left &&
-          b.left <= loop.right &&
-          b.bottom >= loop.top &&
-          b.top <= loop.bottom &&
-          overlaps(path, s.points)
-        );
+        if (
+          b.right < loop.left ||
+          b.left > loop.right ||
+          b.bottom < loop.top ||
+          b.top > loop.bottom
+        )
+          return false;
+        const contained =
+          b.left >= loop.left &&
+          b.right <= loop.right &&
+          b.top >= loop.top &&
+          b.bottom <= loop.bottom;
+        if (!partial && !contained) return false;
+        if (rectangle && contained) return true;
+        return matches(outline, s.points, partial);
       })
       .map((s) => s.id);
   }

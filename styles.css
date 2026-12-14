@@ -526,7 +526,7 @@ button.iw-write svg {
   font-weight: 600;
 }
 :is(.workspace-leaf-content[data-type="markdown"], main):has(.iw-inline)
-  > button.iw-write {
+  > .iw-launchers[data-source="false"] {
   display: none;
 }
 
@@ -591,4 +591,269 @@ button.iw-write svg {
     max-width: 100%;
     font-size: 11px;
   }
+}
+.iw-slider,
+.iw-slider input[type="range"] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  direction: ltr;
+}
+.iw-popup .iw-slider input[type="range"] {
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0;
+  margin: 0;
+  background: linear-gradient(var(--iw-accent), var(--iw-accent)) center / 100%
+    4px no-repeat;
+  box-shadow: none;
+  cursor: ew-resize;
+}
+.iw-pad .iw-popup {
+  width: 360px;
+  padding: 10px 14px;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.iw-pad .iw-popup canvas {
+  display: block;
+  margin: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+  border-radius: 8px;
+  background: #fffdf8;
+}
+.iw-pad .iw-popup .iw-sample {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--iw-edge);
+}
+.iw-pad .iw-popup .iw-nib {
+  width: 42px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.iw-pad .iw-palette button[aria-pressed="true"]::before,
+.iw-palette .iw-chosen {
+  outline: 2px solid white;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px var(--iw-accent);
+}
+.iw-pad .iw-favourites button {
+  padding: 0 5px;
+  min-width: 34px;
+}
+.iw-pad .iw-favourites button:not(:first-child) {
+  background: var(--iw-surface);
+  border: 1px solid var(--iw-edge);
+}
+.iw-pad .iw-favourites button:not(:first-child)::after {
+  width: 70%;
+  height: 6px;
+}
+.iw-dock-bottom .iw-head {
+  order: 1;
+}
+.iw-dock-bottom .iw-status {
+  order: -1;
+}
+.iw-dock-bottom .iw-popup {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.iw-dock-bottom .iw-selection {
+  top: 6px;
+  bottom: auto;
+}
+.iw-dock-bottom .iw-regions {
+  top: 60px;
+  bottom: auto;
+  max-height: calc(100% - 180px);
+}
+@container inkweave (max-width: 990px) {
+  .iw-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .iw-strip {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-self: center;
+  }
+  .iw-regions {
+    top: 116px;
+  }
+}
+@container inkweave (max-width:480px) {
+  .iw-pad .iw-popup {
+    --iw-tap: 36px;
+  }
+  .iw-pad .iw-kinds button {
+    padding: 0 4px;
+  }
+  .iw-pad .iw-popup .iw-sample {
+    max-height: 54px;
+  }
+}
+.iw-pad .iw-jump {
+  float: right;
+  max-width: 48%;
+  margin: 0 0 6px 6px;
+}
+.iw-message p {
+  clear: both;
+}
+.iw-pad .modal-content .iw-add-page {
+  align-self: center;
+  color: var(--text-accent, var(--iw-accent));
+  border: 1px solid var(--iw-edge);
+  background: var(--iw-surface);
+}
+.iw-inline .iw-selection {
+  bottom: 56px;
+}
+.iw-inline .iw-dock-bottom .iw-selection {
+  bottom: auto;
+}
+.iw-inline .iw-add-page {
+  order: 2;
+}
+
+/* Obsidian owns note typography, width, margins and scrolling. */
+:is(.markdown-source-view, .markdown-preview-view):is(
+  .iw-note-grid,
+  .iw-note-dots,
+  .iw-note-ruled
+) {
+  --iw-line: color-mix(in srgb, var(--text-normal, #34495e) 13%, transparent);
+  --iw-line-y: linear-gradient(to bottom, var(--iw-line) 1px, transparent 1px);
+  background-image: var(--iw-line-y);
+  background-size: 1.6em 1.6em;
+  background-attachment: local;
+}
+:is(.markdown-source-view, .markdown-preview-view).iw-note-grid {
+  background-image:
+    var(--iw-line-y),
+    linear-gradient(to right, var(--iw-line) 1px, transparent 1px);
+}
+:is(.markdown-source-view, .markdown-preview-view).iw-note-dots {
+  background-image: radial-gradient(
+    circle,
+    var(--iw-line) 1.2px,
+    transparent 1.3px
+  );
+}
+.iw-inline:has(.iw-sheet[data-paper="default"]) {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+.iw-inline .iw-title {
+  visibility: hidden;
+}
+.iw-inline .modal-content {
+  padding-inline: 0;
+}
+.iw-inline .iw-sheet[data-paper="default"] {
+  box-shadow: none;
+}
+.theme-dark .iw-sheet[data-paper="default"] canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.iw-launchers {
+  display: flex;
+  position: absolute;
+  right: 16px;
+  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100% - 24px);
+  gap: 5px;
+  z-index: 5;
+}
+.iw-launchers button.iw-write {
+  position: static;
+  padding: 0 12px;
+  font-size: 14px;
+}
+:has(> .view-content > .iw-editor) > .iw-launchers,
+.iw-editor ~ .iw-launchers {
+  display: none;
+}
+.iw-editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 8;
+  background: transparent;
+  user-select: none;
+}
+.iw-penbar,
+.iw-editor-status {
+  display: flex;
+  align-self: center;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  border: 1px solid var(--background-modifier-border, #abb);
+  background: var(--background-primary, #fff);
+  color: var(--text-normal, #233);
+  padding: 4px;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px #0b293619;
+}
+.iw-editor-status {
+  font-size: 13px;
+  margin-bottom: 8px;
+  padding: 6px 12px;
+}
+.iw-penbar button {
+  min-height: 42px;
+  min-width: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 14px;
+}
+.iw-penbar button[hidden] {
+  display: none;
+}
+.iw-penbar button:hover {
+  outline: 2px solid #19bda6;
+}
+.iw-penbar button[aria-pressed="true"] {
+  background: #006c64;
+  color: white;
+}
+.iw-editor canvas {
+  min-height: 0;
+  width: 100%;
+  flex: 1;
+  touch-action: none;
+  cursor: crosshair;
+  -webkit-touch-callout: none;
+}
+.theme-dark .iw-editor canvas,
+.theme-dark img[src*="iw-ink-"] {
+  filter: invert(1) hue-rotate(180deg);
+}
+.iw-ink-space {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.iw-ink-space canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.iw-ink-space .iw-bounded {
+  outline: 1px dashed var(--text-muted, #678);
 }

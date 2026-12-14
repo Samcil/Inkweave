@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
-import { Point, Style } from "../src/model";
-import { drawStroke, svg } from "../src/render";
+import { blank, decode, Point, Style, uid } from "../src/model";
+import { drawPage, drawStroke, svg, snippet, readSnippet } from "../src/render";
 
 const points: Point[] = [
   { x: 1, y: 2, p: 0 },
@@ -65,4 +65,76 @@ test("paper patterns apply to the full page, never to linked excerpts", () => {
 test("SVG contains no unchecked color strings", () => {
   const bad = { ...style, color: '"/><script>alert(1)</script>' };
   assert.doesNotMatch(svg([{ id: "a", points, style: bad }]), /script/);
+});
+
+test("default paper inherits the note background and exports like plain paper", () => {
+  const page = { ...blank(), paper: "default" as const };
+  assert.equal(decode(JSON.stringify(page), page.id).paper, "default");
+  const calls: string[] = [];
+  const ctx = {
+    save() {},
+    restore() {},
+    clearRect() {
+      calls.push("clear");
+    },
+    fillRect() {
+      calls.push("fill");
+    },
+  } as unknown as CanvasRenderingContext2D;
+  drawPage(ctx, page);
+  assert.deepEqual(calls, ["clear"]);
+  drawPage(ctx, { ...page, paper: "plain" });
+  assert.deepEqual(calls, ["clear", "clear", "fill"]);
+  assert.equal(svg([], undefined, "default"), svg([], undefined, "plain"));
+});
+
+test("inline snippets crop ink without a background and retain the editable model", () => {
+  const page = blank();
+  page.paper = "ruled";
+  page.strokes.push(
+    { id: uid(), style, points },
+    { id: uid(), points: [{ x: 20, y: 20, p: 0.25 }] },
+  );
+  const result = snippet(page);
+  assert.ok(result.width > 19 && result.width < 1200);
+  assert.ok(result.svg.includes(`width="${result.width}"`));
+  assert.doesNotMatch(result.svg, /<rect|<pattern|#fff1af/);
+  assert.match(result.svg, /<path /);
+  assert.deepEqual(readSnippet(result.svg, page.id), page);
+});
+
+test("snippet metadata cannot break out of XML text", () => {
+  const page = { ...blank(), extra: "</metadata><script>1 && 2</script>😀" };
+  page.strokes.push({ id: uid(), points });
+  const result = snippet(page);
+  assert.doesNotMatch(result.svg, /<script|&/);
+  assert.deepEqual(readSnippet(result.svg, page.id), page);
+  page.strokes[0].style = { ...style, color: '"><script>' };
+  assert.throws(() => snippet(page));
+});
+
+test("snippets reject missing or corrupt metadata, wrong identities and linked regions", () => {
+  const page = blank();
+  assert.throws(() => snippet(page));
+  page.strokes.push({ id: uid(), points });
+  const { svg: source } = snippet(page);
+  assert.throws(() => readSnippet(source, uid()));
+  assert.throws(() => readSnippet(svg(page.strokes), page.id));
+  assert.throws(() => readSnippet(source.slice(0, -1), page.id));
+  assert.throws(() =>
+    readSnippet(source.replace('"version":1', '"version":2'), page.id),
+  );
+  page.regions.push({ id: uid(), ids: [page.strokes[0].id] });
+  assert.throws(() => snippet(page), /linked/);
+  assert.throws(
+    () =>
+      readSnippet(
+        source.replace(
+          '"regions":[]',
+          '"regions":' + JSON.stringify(page.regions),
+        ),
+        page.id,
+      ),
+    /linked/,
+  );
 });

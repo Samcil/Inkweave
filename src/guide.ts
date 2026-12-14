@@ -3,13 +3,13 @@ const hints: Record<string, string> = {
   Tour: "Explore each highlighted tool. During the tour, tap any toolbar icon to jump to its explanation.",
   Pen: "Write on the sheet with your pen or mouse. Tap Pen again to pick a colour, change width or pin a favourite.",
   "Tool options":
-    "Open settings for the selected tool. Try Uniform for constant line width or Pressure for a natural pen stroke.",
+    "Open settings for the selected tool. Try Brush for a natural stroke or Fineliner for constant width.",
   Highlighter:
     "Sweep over a word or equation. Tap again to adjust colour, width and opacity.",
   Eraser:
     "Rub out part of a line with Area, or switch to Whole stroke. Hold the side button to erase temporarily. Look for “Button held” below the sheet. Release to resume writing.",
   Lasso:
-    "Tap one stroke or circle several. Drag inside to move, pull the corner to resize, or choose Link note to connect an equation.",
+    "Tap one stroke or circle several. Tap Lasso again for a rectangular selection or to include partial strokes. Drag inside to move, pull the corner to resize, or choose Link note to connect an equation.",
   "Link note":
     "Choose an existing note. Save to add a highlighted excerpt and an Obsidian link below your writing.",
   Duplicate:
@@ -20,7 +20,7 @@ const hints: Record<string, string> = {
   Shape:
     "Sketch a line, rectangle, ellipse or triangle in Auto. Tap Shape again to choose a specific shape or arrow, then drag to draw it.",
   Paper:
-    "Choose plain, dotted, ruled or grid paper. Try Grid for plotting coordinates.",
+    "Use Default for the note background or choose plain, dotted, ruled or grid paper. Try Grid for plotting coordinates.",
   Undo: "Reverse the last edit in this session. In full screen, use Ctrl or ⌘ with Z.",
   Redo: "Restore the last edit you undid. In full screen, use Ctrl or ⌘ with Shift and Z.",
   "Linked equations":
@@ -32,6 +32,15 @@ const hints: Record<string, string> = {
     "Copy a link to this exact equation. Paste it into another note to jump back here.",
   Unlink:
     "Remove the generated link and excerpt when you save. Your strokes stay on the page.",
+  "Move toolbar to bottom": "Dock the controls below the paper.",
+  "Move toolbar to top": "Dock the controls above the paper.",
+  "Add page":
+    "Append a new writing page at the end of this note, using the same paper.",
+  Freeform: "Circle your selection with the pen.",
+  "Include partial strokes":
+    "Include strokes that cross the selection boundary.",
+  "Snap closed shapes":
+    "Straighten large triangles and boxes when you lift the pen. Turn this off for freehand writing.",
   Pressure: "Press harder with a supported pen to make a thicker line.",
   Uniform: "Keep line width constant as you write.",
   "Pin style":
@@ -47,6 +56,7 @@ const hints: Record<string, string> = {
   Ellipse: "Drag across a box to fit an oval inside it.",
   Triangle:
     "Drag from the top corner of the bounding box to the opposite corner.",
+  Default: "Show the note background behind your ink.",
   Plain: "Use a blank sheet without guides.",
   Dots: "Use light dots to align writing and diagrams.",
   Ruled: "Add horizontal lines for handwriting.",
@@ -72,6 +82,9 @@ const order = [
   "Undo",
   "Redo",
   "Linked equations",
+  "Move toolbar to bottom",
+  "Move toolbar to top",
+  "Add page",
   "Save",
   "Save & close",
 ];
@@ -106,6 +119,12 @@ export function guide(
   content.setAttribute("aria-live", "polite");
   content.setAttribute("aria-atomic", "true");
   const progress = content.createDiv("iw-step");
+  const jump = card.createEl("select", {
+    cls: "iw-jump",
+    attr: { "aria-label": "Jump to tool" },
+  });
+  card.prepend(jump);
+  jump.onchange = () => show(jump.selectedIndex);
   const heading = content.createEl("strong");
   const body = content.createEl("p");
   const nav = card.createDiv("iw-nav");
@@ -115,7 +134,7 @@ export function guide(
     b.onclick = run;
     return b;
   }
-  const exit = control("End tour", stop);
+  control("End tour", stop);
   const back = control("Back", () => show(index - 1));
   const next = control("Next", () =>
     index + 1 === steps.length ? stop() : show(index + 1),
@@ -188,10 +207,12 @@ export function guide(
   }
   const target = (e: Event) =>
     (e.target as Element).closest<HTMLElement>("button,input");
-  root.addEventListener("pointerover", (e) => {
+  function hover(e: PointerEvent) {
     const el = target(e);
-    if (el && e.pointerType !== "touch" && !e.buttons) hint(el, 280);
-  });
+    if (el && e.pointerType !== "touch" && !e.buttons) hint(el, 220);
+  }
+  root.addEventListener("pointerover", hover);
+  root.addEventListener("pointermove", hover);
   root.addEventListener("pointerout", (e) => {
     if (current && !current.contains(e.relatedTarget as Node | null)) hide();
   });
@@ -205,6 +226,7 @@ export function guide(
   function show(i: number) {
     if (i < 0 || i >= steps.length) return;
     index = i;
+    jump.selectedIndex = i;
     const name = label(steps[i]);
     progress.textContent = "INKWEAVE   ·   " + (i + 1) + " / " + steps.length;
     heading.textContent = name;
@@ -232,13 +254,17 @@ export function guide(
     prepare();
     const buttons = Array.from(
       root.querySelectorAll<HTMLElement>(
-        ".iw-head button, .iw-selection button",
+        ".iw-head button, .iw-selection button, .iw-add-page",
       ),
     );
     steps = order.flatMap((name) =>
       buttons.filter((b) => label(b) === name && b.getClientRects().length),
     );
     if (!steps.length) return;
+    jump.replaceChildren();
+    steps.forEach((el, i) =>
+      jump.createEl("option", { text: i + 1 + " · " + label(el) }),
+    );
     launch.setAttribute("aria-expanded", "true");
     layer.hidden = false;
     show(0);
@@ -257,8 +283,9 @@ export function guide(
         e.clientY <= b.bottom
       );
     };
-    if (hit(launch)) stop();
-    else show(steps.findIndex(hit));
+    const destination = steps.findIndex(hit);
+    if (destination < 0) stop();
+    else show(destination);
   };
   function key(e: KeyboardEvent) {
     if (layer.hidden) {
@@ -271,11 +298,12 @@ export function guide(
     }
     e.stopPropagation();
     if (e.key === "Escape") stop();
+    else if (e.target === jump && e.key !== "Tab") return;
     else if (e.key === "ArrowRight") show(index + 1);
     else if (e.key === "ArrowLeft") show(index - 1);
     else if (e.key === "Tab") {
-      if (e.shiftKey && doc.activeElement === exit) next.focus();
-      else if (!e.shiftKey && doc.activeElement === next) exit.focus();
+      if (e.shiftKey && doc.activeElement === jump) next.focus();
+      else if (!e.shiftKey && doc.activeElement === next) jump.focus();
       else return;
     } else return;
     e.preventDefault();

@@ -1,6 +1,6 @@
 {
   "name": "inkweave",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Write and link handwritten equations in Obsidian.",
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
@@ -21,6 +21,7 @@
   },
   "homepage": "https://github.com/Samcil/Inkweave#readme",
   "devDependencies": {
+    "@codemirror/view": "^6.43.13",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "obsidian": "^1.16.0",

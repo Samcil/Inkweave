@@ -1,9 +1,10 @@
 import { bounds, clamp, select } from "./geometry";
 import { erase } from "./eraser";
 export { bounds };
+export { rectanglePath } from "./geometry";
 
 export type Point = { x: number; y: number; p: number };
-export type Paper = "plain" | "dots" | "ruled" | "grid";
+export type Paper = "default" | "plain" | "dots" | "ruled" | "grid";
 export type Style = {
   color: string;
   size: number;
@@ -55,7 +56,7 @@ export function decode(raw: string, id: string): Page {
     page.id !== id ||
     !unique(id) ||
     (page.paper !== undefined &&
-      !["plain", "dots", "ruled", "grid"].includes(page.paper)) ||
+      !["default", "plain", "dots", "ruled", "grid"].includes(page.paper)) ||
     !Array.isArray(page.strokes) ||
     !page.strokes.every(
       (s) =>
@@ -116,10 +117,16 @@ export function eraser(
     }),
   };
 }
-export const lasso: Tool = {
-  name: "Lasso",
-  finish: (strokes, path) => ({ strokes, selection: select(strokes, path) }),
-};
+export function selectionTool(rectangle = false, partial = true): Tool {
+  return {
+    name: "Lasso",
+    finish: (strokes, path) => ({
+      strokes,
+      selection: select(strokes, path, rectangle, partial),
+    }),
+  };
+}
+export const lasso = selectionTool();
 export const strokeEraser = eraser(14, true, false);
 export const tools: Tool[] = [pen(), lasso, strokeEraser];
 

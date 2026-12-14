@@ -1,9 +1,9 @@
-import { App, MarkdownRenderChild, TFile } from "obsidian";
+import { App, MarkdownRenderChild, TFile, Notice, Vault } from "obsidian";
 import { board } from "./markdown";
 import { Notebook } from "./model";
 import { mountEditor, report } from "./pad";
 import { Prefs, readPrefs } from "./preferences";
-import { Storage } from "./storage";
+import { Storage, recover } from "./storage";
 
 type Editor = ReturnType<typeof mountEditor>;
 
@@ -12,11 +12,13 @@ type Editor = ReturnType<typeof mountEditor>;
 class Session {
   editors = new Set<Editor>();
   timer?: number;
-  saving = false;
+  saving?: Promise<boolean>;
+  closing?: Promise<void>;
   status = "Saved";
   constructor(
     readonly store: Storage,
     readonly book: Notebook,
+    private vault: Vault,
     private release: () => void,
   ) {}
 
@@ -33,59 +35,102 @@ class Session {
     this.timer = window.setTimeout(() => this.flush(), 850);
   }
 
-  async flush() {
+  flush(verify = false) {
     window.clearTimeout(this.timer);
-    if (this.saving) return;
-    this.saving = true;
+    return (this.saving ??= this.write(verify).finally(() => {
+      this.saving = undefined;
+    }));
+  }
+
+  private async write(verify: boolean) {
     try {
-      while (this.book.page !== this.store.original) {
+      while (verify || this.book.page !== this.store.original) {
+        verify = false;
         this.show("Saving…");
         await this.store.save(this.book.page);
       }
       this.show("Saved");
-      if (!this.editors.size) this.release();
+      return true;
     } catch (e) {
       this.show("Save failed · Retry Save");
       report(e);
-    } finally {
-      this.saving = false;
+      return false;
     }
+  }
+
+  close() {
+    if (this.editors.size || this.closing) return;
+    this.closing = this.finish().finally(() => {
+      this.closing = undefined;
+    });
+  }
+
+  private async finish() {
+    const saved = await this.flush();
+    if (this.editors.size) return;
+    if (!saved && this.book.page !== this.store.original) {
+      // Never discard local ink just to clear a sync conflict. If even a
+      // separate recovery file fails, keep the session available for retry.
+      try {
+        const path = await recover(
+          this.vault,
+          this.store.file,
+          this.book.page,
+          this.store.links,
+        );
+        new Notice("Local ink backed up in " + path, 12000);
+      } catch (error) {
+        report(error);
+        this.show("Recovery failed · Retry Save");
+        return;
+      }
+    }
+    if (!this.editors.size) this.release();
   }
 }
 
 export class InlinePages {
-  private pending = new Map<TFile, Promise<Session>>();
+  private pending = new Map<TFile, Map<string, Promise<Session>>>();
   constructor(private app: App) {}
 
-  private async open(file: TFile) {
+  private async open(file: TFile, id: string, release: () => void) {
     const store = new Storage(this.app.vault, file);
-    const page = await store.load();
-    if (!store.original || !store.isInline)
+    const page = await store.load(id);
+    if (!store.original || !store.isInline || page.id !== id)
       throw Error("Missing ink reference.");
-    return new Session(store, new Notebook(page), () =>
-      this.pending.delete(file),
-    );
+    return new Session(store, new Notebook(page), this.app.vault, release);
   }
-  acquire(path: string) {
+
+  async acquire(path: string, id: string): Promise<Session> {
     const file = this.app.vault.getFileByPath(path);
     if (!file || !path.endsWith(".md"))
       throw Error("Use a Markdown note card for ink.");
-    let loading = this.pending.get(file);
+    const pages = this.pending.get(file) ?? new Map<string, Promise<Session>>();
+    let loading = pages.get(id);
     if (!loading) {
-      loading = this.open(file).catch((error) => {
-        this.pending.delete(file);
+      const release = () => {
+        pages.delete(id);
+        if (!pages.size) this.pending.delete(file);
+      };
+      loading = this.open(file, id, release).catch((error) => {
+        release();
         throw error;
       });
-      this.pending.set(file, loading);
+      pages.set(id, loading);
+      this.pending.set(file, pages);
     }
-    return loading;
+    const session = await loading;
+    if (session.closing) await session.closing;
+    return pages.get(id) === loading ? session : this.acquire(path, id);
   }
+
   flush() {
-    for (const loading of this.pending.values())
-      void loading.then(
-        (session) => session.flush(),
-        () => {},
-      );
+    for (const pages of this.pending.values())
+      for (const loading of pages.values())
+        void loading.then(
+          (session) => session.flush(),
+          () => {},
+        );
   }
 }
 
@@ -113,9 +158,9 @@ export class InkBlock extends MarkdownRenderChild {
   private async mount() {
     const id = board(this.source);
     if (!id) throw Error("Use Write here in a note to set up ink.");
-    const session = await this.pages.acquire(this.path);
+    const session = await this.pages.acquire(this.path, id);
     if (this.disposed || id !== session.book.page.id) {
-      if (!session.editors.size) void session.flush();
+      session.close();
       if (!this.disposed)
         throw Error("Ink reference changed. Reopen the note.");
       return;
@@ -136,17 +181,42 @@ export class InkBlock extends MarkdownRenderChild {
       session.book,
       this.disabled,
       prefs,
-      () => void session.flush(),
+      async () => {
+        if (await session.flush(true))
+          new Notice("Ink saved · " + session.store.file.basename, 2200);
+      },
       () => session.changed(editor),
       () => this.remember(prefs),
     );
+    const add = root.createEl("button", {
+      text: "+ Add page",
+      cls: "iw-add-page",
+      attr: { "aria-label": "Add page", type: "button" },
+    });
+    add.onclick = async () => {
+      add.disabled = true;
+      try {
+        if (!(await session.flush(true))) return;
+        const page = await session.store.appendPage(session.book.page.paper);
+        new Notice("Page added at the end of the note.");
+        const target = frame.ownerDocument.querySelector<HTMLElement>(
+          '[data-iw-page="' + page.id + '"]',
+        );
+        target?.scrollIntoView({ block: "start" });
+      } catch (error) {
+        report(error);
+      } finally {
+        add.disabled = false;
+      }
+    };
+    frame.dataset.iwPage = id;
     session.editors.add(editor);
     editor.sync.setText(session.status);
     this.detach = () => {
       editor.dispose();
       session.editors.delete(editor);
       frame.remove();
-      if (!session.editors.size) void session.flush();
+      session.close();
     };
   }
   onunload() {

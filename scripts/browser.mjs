@@ -1,3 +1,4 @@
+import { editorBrowser } from "./editor-browser.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -57,6 +58,7 @@ try {
     }
     const view = new MarkdownView();
     window.view = view;
+    window.notices = [];
     window.files = { [view.file.path]: "# Practice" };
     const app = {
       workspace: {
@@ -134,12 +136,16 @@ try {
       PluginSettingTab: class {},
       Notice: class {
         constructor(text) {
-          if (!text.startsWith("Ink ready")) throw Error(text);
+          window.notices.push(text);
         }
       },
       FuzzySuggestModal: class {
+        constructor(app) {
+          this.app = app;
+        }
         setPlaceholder() {}
         open() {
+          if (window.nextLayout) return this.onChooseItem(window.nextLayout);
           this.onChooseItem({ path: "Power rule.md" });
         }
       },
@@ -156,7 +162,7 @@ try {
   const tap = (label) =>
     page.getByRole("button", { name: label, exact: true }).click();
   await page.evaluate(() => plugin.commands.write());
-  const canvas = page.locator("canvas").last();
+  const canvas = page.locator(".iw-sheet canvas").last();
   const button = (name) => page.getByRole("button", { name, exact: true });
   const tooltip = page.getByRole("tooltip");
   await button("Eraser").hover();
@@ -212,6 +218,92 @@ try {
   await tap("Next");
   await page.keyboard.press("Escape");
   await page.locator(".iw-tour").waitFor({ state: "hidden" });
+  await tap("Tour");
+  const jump = page.locator(".iw-jump");
+  await jump.selectOption({ index: 3 });
+  assert.equal(await title.innerText(), "Eraser");
+  await page.touchscreen.tap(12, 750);
+  await page.locator(".iw-tour").waitFor({ state: "hidden" });
+  assert.equal(await button("Pen").getAttribute("aria-pressed"), "true");
+  await tap("Move toolbar to bottom");
+  const paperBounds = await canvas.boundingBox();
+  assert.ok(
+    (await button("Pen").boundingBox()).y >= paperBounds.y + paperBounds.height,
+  );
+  await tap("Move toolbar to top");
+
+  // A drag updates the rendered sample before release, without delivering a
+  // host swipe. Use Chromium touch events to exercise actual pointer capture.
+  const preview = () =>
+    page.locator(".iw-sample").evaluate((c) => c.toDataURL());
+  const slide = async (label) => {
+    const control = page.getByRole("slider", { name: label, exact: true });
+    await control.scrollIntoViewIfNeeded();
+    const b = await control.boundingBox();
+    const session = await page.context().newCDPSession(page);
+    const touch = (type, t) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: t ? [{ x: b.x + b.width * t, y: b.y + b.height / 2 }] : [],
+      });
+    await page.evaluate(() => {
+      window.leaks = 0;
+      window.countSwipe = () => window.leaks++;
+      document.addEventListener("touchmove", countSwipe);
+    });
+    try {
+      await touch("touchStart", 0.12);
+      const before = await preview();
+      await touch("touchMove", 0.84);
+      assert.ok(
+        before !== (await preview()),
+        label + " preview did not update",
+      );
+      await touch("touchEnd");
+      assert.equal(await page.evaluate(() => window.leaks), 0);
+      return Number(await control.inputValue());
+    } finally {
+      await session.detach();
+      await page.evaluate(() =>
+        document.removeEventListener("touchmove", countSwipe),
+      );
+    }
+  };
+  await tap("Tool options");
+  await tap("Uniform");
+  const uniform = await preview();
+  await tap("Pressure");
+  assert.ok(uniform !== (await preview()));
+  await tap("Pin style");
+  await tap("Use #2863ce");
+  assert.ok((await slide("Width")) > 10);
+  await page.locator(".iw-favourites button").last().click();
+  assert.equal(
+    await page.getByRole("slider", { name: "Width" }).inputValue(),
+    "4",
+  );
+  const toggle = async (name) => {
+    const prior = await button(name).getAttribute("aria-pressed");
+    await tap(name);
+    assert.equal(
+      await button(name).getAttribute("aria-pressed"),
+      String(prior !== "true"),
+    );
+    await tap(name);
+  };
+  await toggle("Snap closed shapes");
+  await tap("Close options");
+  await tap("Highlighter");
+  await tap("Tool options");
+  const opacity = (await slide("Opacity %")) / 100;
+  assert.ok(opacity > 0.7);
+  await tap("Lasso");
+  await tap("Tool options");
+  await tap("Rectangle");
+  assert.equal(await button("Rectangle").getAttribute("aria-pressed"), "true");
+  await toggle("Include partial strokes");
+  await tap("Freeform");
+  await tap("Pen");
   assert.ok(await canvas.isVisible());
   const drag = async (points) => {
     const { x, y, width, height } = await canvas.boundingBox();
@@ -275,6 +367,7 @@ try {
   assert.equal(data.regions.length, 1);
   assert.equal(data.strokes[0].points[0].y, 300);
   assert.equal(data.strokes[2].style.kind, "highlighter");
+  assert.equal(data.strokes[2].style.opacity, opacity);
   assert.match(files["Calculus practice.md"], /\[\[Power rule\]\]/);
   await page.evaluate(() => plugin.commands.write());
   await tap("Linked equations");
@@ -286,11 +379,11 @@ try {
   // in a transformed container like a zoomed Canvas card.
   await tap("Write here");
   await page.evaluate(() => {
-    window.renderInk = () => {
+    window.renderInk = (index = 0) => {
       const md = files[view.file.path];
       const source = md
-        .split("`".repeat(3) + "inkweave\n")[1]
-        .split("`".repeat(3))[0];
+        .split("`".repeat(3) + "inkweave\n")
+        [index + 1].split("`".repeat(3))[0];
       const host = view.containerEl.createDiv("card");
       host.style.cssText =
         "width:760px;transform:scale(.82);transform-origin:top left;";
@@ -376,6 +469,10 @@ try {
   await tap("Save");
   await saved();
   assert.equal(await countInk(), 7);
+  assert.match(
+    await page.evaluate(() => notices.at(-1)),
+    /^Ink saved · Calculus practice/,
+  );
   assert.equal(await signal.innerText(), "Button released");
   await tap("Undo");
   await tap("Undo");
@@ -393,13 +490,123 @@ try {
   await tap("Linked equations");
   await tap("Equation 1");
   await tap("Deselect");
+  const noteText = () => page.evaluate(() => files[view.file.path]);
+  const ink = async (id) =>
+    page.evaluate((id) => JSON.parse(files["Inkweave/" + id + ".json"]), id);
+  const pageId = () => page.locator(".iw-inline").getAttribute("data-iw-page");
+  const firstId = await pageId();
+  // Obsidian may rewrite link targets while ink is open.
+  await page.evaluate(() => {
+    files[view.file.path] = files[view.file.path].replace(
+      "[[Power rule]]",
+      "[[Math/Rule|Power]]",
+    );
+  });
+  await tap("Linked equations");
+  await tap("Unlink");
+  await saved();
+  assert.doesNotMatch(await noteText(), /iw-region-|Power/);
+  assert.equal((await ink(firstId)).regions.length, 0);
+  await tap("Undo");
+  await saved();
+  assert.ok((await noteText()).includes("[[Math/Rule|Power]]"));
+  const original = await ink(firstId);
+  assert.equal(original.regions.length, 1);
+  const beforeAppend = await noteText();
+  await tap("Add page");
+  await page.waitForFunction(() =>
+    notices.some((n) => n.startsWith("Page added")),
+  );
+  const md = await noteText();
+  assert.ok(md.startsWith(beforeAppend));
+  assert.match(
+    md.slice(beforeAppend.length),
+    /^\s*```inkweave\n!\[\[Inkweave\/iw-page-[a-f0-9-]+\.svg\]\]\n```\s*$/,
+  );
+  const reopen = async (index) => {
+    await page.evaluate((index) => {
+      blockChild.onunload();
+      renderInk(index);
+    }, index);
+    await canvas.waitFor();
+  };
+  await reopen(1);
+  const secondId = await pageId();
+  assert.notEqual(secondId, firstId);
+  assert.deepEqual((await ink(secondId)).strokes, []);
+  assert.equal((await ink(secondId)).paper, original.paper);
+  await tap("Paper");
+  await tap("Ruled");
+  await drag([
+    [340, 210],
+    [520, 315],
+  ]);
+  await tap("Save");
+  await saved();
+  const second = await ink(secondId);
+  assert.equal(second.paper, "ruled");
+  assert.equal(second.strokes.length, 1);
+  assert.deepEqual(await ink(firstId), original);
+  assert.deepEqual(
+    await page.evaluate(() =>
+      notices.filter((n) => n.startsWith("Inkweave ·")),
+    ),
+    [],
+  );
+
+  // Simulate an external edit during a dirty session. Reopen in the same
+  // event loop turn as unload to exercise the asynchronous recovery path.
+  await drag([
+    [100, 450],
+    [600, 470],
+  ]);
+  await page.evaluate((id) => {
+    const path = "Inkweave/" + id + ".json";
+    const external = JSON.parse(files[path]);
+    external.paper = "plain";
+    external.strokes = [];
+    files[path] = JSON.stringify(external);
+    notices.length = 0;
+  }, secondId);
+  await tap("Save");
+  await page.locator(".iw-sync").filter({ hasText: "Save failed" }).waitFor();
+  assert.match(await page.evaluate(() => notices.at(-1)), /changed elsewhere/);
+  await reopen(1);
+  const recovery = await page.evaluate(() => {
+    const path = Object.keys(files).find((k) =>
+      /^Inkweave\/Recovery-.+\.json$/.test(k),
+    );
+    return { path, backup: JSON.parse(files[path]), notices };
+  });
+  assert.ok(
+    recovery.notices.includes("Local ink backed up in " + recovery.path),
+  );
+  assert.ok(!recovery.notices.some((n) => n.startsWith("Ink saved")));
+  assert.equal(recovery.backup.note, "Calculus practice.md");
+  assert.equal(recovery.backup.page.id, secondId);
+  assert.equal(recovery.backup.page.strokes.length, 2);
+  assert.equal(recovery.backup.page.paper, "ruled");
+  assert.ok(await button("Undo").isDisabled());
+  await tap("Paper");
+  assert.equal(await button("Plain").getAttribute("aria-pressed"), "true");
+  await tap("Close options");
+  await drag([
+    [720, 650],
+    [820, 660],
+  ]);
+  await tap("Save");
+  await saved();
+  assert.equal((await ink(secondId)).strokes.length, 1);
+  assert.equal((await ink(secondId)).paper, "plain");
+  assert.deepEqual(await ink(firstId), original);
   await page.evaluate(() => blockChild.onunload());
   assert.equal(await page.locator("canvas").count(), 0);
+  await editorBrowser(page);
   await page.evaluate(() => plugin.onunload());
   assert.equal(await page.locator(".iw-write").count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    "Chromium: inline migration, pen signal, scaled card, autosave, tour, hints, touch, keyboard, write, erase, undo/redo, select, duplicate, delete, move, link, highlight, draw shape, save, reopen and unload passed.",
+    "Chromium: inline migration, pen signal, scaled card, autosave, tour, hints, touch, keyboard, write, erase, undo/redo, select, duplicate, delete, move, link, highlight, draw shape, live sliders, docking, multi-page ink, autosave unlink undo and conflict recovery passed.",
   );
 } finally {
   await browser.close();

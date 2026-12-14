@@ -1,6 +1,8 @@
 import { Point, Tool, strokeEraser, width, height } from "./model";
 
 export interface PointerOptions {
+  /** Current page bounds in viewport pixels, for ink aligned to a scrolling note. */
+  rect?: () => DOMRect;
   eraser?: () => Tool;
   /** First pen event and button state transitions, independently of the active tool. */
   signal?: (barrel: boolean) => void;
@@ -49,6 +51,38 @@ function hasContact(ev: PointerEvent) {
   return !!(ev.buttons & (tip | inverted));
 }
 
+// Native pan-y would give the browser vertical pen strokes too. Keep
+// touch-action:none and route only deliberate finger drags to the note.
+function scrollTarget(canvas: HTMLCanvasElement) {
+  const frame = canvas.closest?.(".iw-inline");
+  if (!frame) return;
+  const doc = frame.ownerDocument;
+  for (let node = frame.parentElement; node; node = node.parentElement) {
+    if (node.scrollHeight <= node.clientHeight) continue;
+    if (
+      node === doc.scrollingElement ||
+      /^(auto|scroll|overlay)$/.test(
+        doc.defaultView!.getComputedStyle(node).overflowY,
+      )
+    )
+      return node;
+  }
+}
+
+type FingerDrag = {
+  id: number;
+  target: HTMLElement;
+  scale: number;
+  x: number;
+  y: number;
+  scrolling: boolean;
+};
+
+function broadContact(e: PointerEvent) {
+  // Contact size is optional. Pen proximity remains the primary palm guard.
+  return e.width > 48 || e.height > 48;
+}
+
 export function bind(
   canvas: HTMLCanvasElement,
   active: () => Tool,
@@ -57,11 +91,65 @@ export function bind(
   redraw: () => void,
   options: PointerOptions = {},
 ) {
+  const pageRect = options.rect ?? (() => canvas.getBoundingClientRect());
   let gesture: Gesture | undefined;
+  let finger: FingerDrag | undefined;
+
+  function touchStart(e: PointerEvent) {
+    if (
+      finger ||
+      gesture ||
+      lastSignal !== undefined ||
+      e.isPrimary === false ||
+      broadContact(e)
+    ) {
+      finger = undefined;
+      return;
+    }
+    const target = scrollTarget(canvas);
+    if (!target) return;
+    // Canvas cards can be zoomed. Convert viewport deltas to scroll units.
+    const scale =
+      target.getBoundingClientRect().height / target.offsetHeight || 1;
+    finger = {
+      id: e.pointerId,
+      target,
+      scale,
+      x: e.clientX,
+      y: e.clientY,
+      scrolling: false,
+    };
+  }
+
+  function touchMove(e: PointerEvent) {
+    if (finger?.id !== e.pointerId) return;
+    if (broadContact(e)) {
+      finger = undefined;
+      return;
+    }
+    const dy = finger.y - e.clientY;
+    if (!finger.scrolling) {
+      const dx = finger.x - e.clientX;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        finger = undefined;
+        return;
+      }
+      finger.scrolling = true;
+    }
+    finger.target.scrollTop += dy / finger.scale;
+    finger.y = e.clientY;
+  }
+
+  function touchEnd(e: PointerEvent) {
+    if (finger?.id === e.pointerId) finger = undefined;
+  }
+
   let cursor: Tool | undefined;
   let barrelHover: number | undefined;
   let lastSignal: boolean | undefined;
   function signal(value: boolean) {
+    finger = undefined;
     if (lastSignal === value) return;
     lastSignal = value;
     options.signal?.(value);
@@ -85,11 +173,13 @@ export function bind(
     const tool = resolve(temporary);
     if (!enabled(tool)) return clearHover();
     cursor = tool;
-    options.hover(tool, position(e, canvas.getBoundingClientRect()));
+    const rect = pageRect();
+    if (!rect.width || !rect.height) return clearHover();
+    options.hover(tool, position(e, rect));
   }
 
   function append(stroke: Gesture, e: PointerEvent, preview: boolean) {
-    const rect = canvas.getBoundingClientRect();
+    const rect = pageRect();
     if (!rect.width || !rect.height) return;
     const path = stroke.path;
     const length = path.length;
@@ -106,7 +196,7 @@ export function bind(
   function begin(e: PointerEvent, temporary: boolean, resumed = false) {
     const tool = resolve(temporary);
     if (!enabled(tool)) return;
-    const rect = canvas.getBoundingClientRect();
+    const rect = pageRect();
     if (!rect.width || !rect.height) return;
     clearHover();
     barrelHover = undefined;
@@ -131,7 +221,9 @@ export function bind(
   }
 
   canvas.onpointerdown = (e) => {
-    if (gesture || e.pointerType === "touch") return;
+    if (e.pointerType === "touch") return touchStart(e);
+    if (gesture) return;
+    finger = undefined;
     const temporary = shortcut(e, true);
     if (e.pointerType === "pen") signal(temporary);
     if (e.button !== 0 && !temporary) return;
@@ -147,8 +239,8 @@ export function bind(
     }
   };
   canvas.onpointermove = (e) => {
-    if (e.pointerType === "touch" || (gesture && gesture.id !== e.pointerId))
-      return;
+    if (e.pointerType === "touch") return touchMove(e);
+    if (gesture && gesture.id !== e.pointerId) return;
     const temporary = shortcut(e);
     // Ignore contact samples after cancellation or a drag initiated elsewhere.
     if (
@@ -178,8 +270,8 @@ export function bind(
     append(gesture, e, true);
   };
   canvas.onpointerup = (e) => {
-    if (e.pointerType === "touch" || (gesture && gesture.id !== e.pointerId))
-      return;
+    if (e.pointerType === "touch") return touchEnd(e);
+    if (gesture && gesture.id !== e.pointerId) return;
     if (e.pointerType === "pen") {
       barrelHover = undefined;
       signal(false);
@@ -191,7 +283,8 @@ export function bind(
   };
   canvas.onpointerleave = (e) => {
     if (e.pointerType === "pen") cancel(e);
-    else if (e.pointerType !== "touch") clearHover();
+    else if (e.pointerType === "touch") touchEnd(e);
+    else clearHover();
   };
   canvas.oncontextmenu = (e) => {
     if (
@@ -202,8 +295,8 @@ export function bind(
       e.preventDefault();
   };
   function cancel(e: PointerEvent) {
-    if (e.pointerType === "touch" || (gesture && gesture.id !== e.pointerId))
-      return;
+    if (e.pointerType === "touch") return touchEnd(e);
+    if (gesture && gesture.id !== e.pointerId) return;
     if (e.pointerType === "pen") resetPen();
     if (gesture) {
       gesture = undefined;
@@ -212,11 +305,13 @@ export function bind(
   }
   canvas.onpointercancel = cancel;
   canvas.onlostpointercapture = (e) => {
+    if (e.pointerType === "touch") return touchEnd(e);
     // Normal pointerup implicitly releases capture, without ending pen hover.
     if (gesture?.id === e.pointerId || barrelHover === e.pointerId) cancel(e);
   };
   return () => {
     const id = gesture?.id;
+    finger = undefined;
     gesture = undefined;
     canvas.onpointermove = canvas.onpointerdown = canvas.onpointerup = null;
     canvas.onpointercancel = canvas.onlostpointercapture = null;

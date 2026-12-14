@@ -1,6 +1,7 @@
 import { extent } from "./geometry";
 import {
   bounds,
+  decode,
   height,
   Page,
   Paper,
@@ -109,6 +110,7 @@ export function paint(
 }
 
 function drawPaper(ctx: CanvasRenderingContext2D, paper: Paper) {
+  if (paper === "default") return;
   ctx.fillStyle = paperColor;
   ctx.fillRect(0, 0, width, height);
   if (paper === "plain") return;
@@ -180,7 +182,7 @@ function svgStroke(stroke: Stroke) {
 }
 
 function guides(paper: Paper) {
-  if (paper === "plain") return "";
+  if (paper === "default" || paper === "plain") return "";
   const half = spacing / 2;
   const mark =
     paper === "dots"
@@ -193,22 +195,80 @@ export function svg(strokes: Stroke[], ids?: string[], paper: Paper = "dots") {
   const selected = ids && new Set(ids);
   const ink = selected ? strokes.filter((s) => selected.has(s.id)) : strokes;
   const crop = ids && bounds(ink, ids);
+  return renderSvg(
+    ink,
+    crop,
+    (x, y, w, h) =>
+      `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${ids ? "#fff1af" : paperColor}"/>` +
+      (ids ? "" : guides(paper)),
+    24,
+  ).svg;
+}
+
+function renderSvg(
+  ink: Stroke[],
+  crop: ReturnType<typeof bounds> | undefined,
+  underlay: (x: number, y: number, w: number, h: number) => string,
+  minPad: number,
+) {
   const pad = ink.reduce(
     (margin, s) =>
       Math.max(margin, Math.ceil((s.style?.size ?? legacy.size) * 0.8) + 6),
-    24,
+    minPad,
   );
   const [x, y, w, h] = crop
     ? [crop.x - pad, crop.y - pad, crop.w + 2 * pad, crop.h + 2 * pad].map(
         round,
       )
     : [0, 0, width, height];
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">` +
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${ids ? "#fff1af" : paperColor}"/>` +
-    (ids ? "" : guides(paper)) +
-    `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${ink.map(svgStroke).join("")}</g></svg>`
+  return {
+    width: w,
+    svg:
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">` +
+      underlay(x, y, w, h) +
+      `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${ink.map(svgStroke).join("")}</g></svg>`,
+  };
+}
+
+function snippetPage(raw: string, id: string) {
+  const page = decode(raw, id);
+  if (!page.strokes.length)
+    throw Error("Write something before inserting ink.");
+  if (page.regions.length)
+    throw Error("Ink snippets cannot contain linked regions.");
+  return page;
+}
+
+export function snippet(page: Page): { svg: string; width: number } {
+  // JSON escapes keep arbitrary extension fields inside XML text, including
+  // strings containing a closing metadata tag. JSON.parse reverses them.
+  const raw = JSON.stringify(page).replace(
+    /[<>&\u007f-\uffff]/g,
+    (char) => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"),
   );
+  const ink = snippetPage(raw, page.id).strokes;
+  return renderSvg(
+    ink,
+    bounds(
+      ink,
+      ink.map((s) => s.id),
+    ),
+    () => `<metadata id="inkweave">${raw}</metadata>`,
+    0,
+  );
+}
+
+export function readSnippet(source: string, id: string): Page {
+  // Read only the model. External SVG markup is never inserted into the DOM.
+  const match =
+    /^<svg [^<>]*><metadata id="inkweave">([^<>]+)<\/metadata>/.exec(source);
+  if (
+    !match ||
+    !source.endsWith("</svg>") ||
+    source.includes("<metadata", match[0].length)
+  )
+    throw Error("Invalid Inkweave snippet.");
+  return snippetPage(match[1], id);
 }
 
 // Repaint changed ink and its neighbours only. Outward rounding keeps the

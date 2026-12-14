@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
 import { height, width } from "../src/model";
-import { shapePoints, type Shape } from "../src/shapes";
+import { closedShape, shapePoints, type Shape } from "../src/shapes";
 
 const q = (x: number, y: number) => ({ x, y, p: 0.5 });
 const modes: Shape[] = [
@@ -119,4 +119,84 @@ test("snap a nearly circular gesture without extending beyond the page", () => {
     assert.ok(Math.abs(Math.hypot(p.x - 50, p.y - 52) - 50) < 1e-9);
   const retraced = [...ring, ...ring, ...ring.reverse()];
   assert.equal(shapePoints("auto", retraced), retraced);
+});
+
+// A short hook at the apex and a bowed base should not add corners.
+const tall = [
+  q(106, 78),
+  q(94, 95),
+  q(74, 142),
+  q(57, 195),
+  q(38, 252),
+  q(44, 246),
+  q(62, 241),
+  q(91, 239),
+  q(116, 239),
+  q(130, 235),
+  q(136, 230),
+  q(130, 201),
+  q(127, 164),
+  q(126, 99),
+  q(125, 84),
+  q(118, 85),
+  q(119, 78),
+  q(111, 80),
+];
+const wide = [
+  q(1063, 70),
+  q(1016, 148),
+  q(974, 220),
+  q(986, 205),
+  q(1000, 202),
+  q(1023, 204),
+  q(1053, 212),
+  q(1076, 216),
+  q(1102, 216),
+  q(1120, 212),
+  q(1125, 204),
+  q(1116, 182),
+  q(1094, 147),
+  q(1082, 122),
+  q(1079, 95),
+  q(1069, 90),
+  q(1072, 84),
+  q(1063, 74),
+];
+
+test("recover hand-drawn triangles despite wavy bases and hooked ends in either direction", () => {
+  for (const gesture of [tall, wide]) {
+    for (const path of [gesture, [...gesture].reverse()]) {
+      const result = shapePoints("auto", path);
+      assert.equal(result.length, 4);
+      assert.deepEqual(result[0], result[3]);
+    }
+  }
+});
+
+test("the pen recognises large triangles and boxes but preserves text and open or curved gestures", () => {
+  const box = shapePoints("rectangle", [q(40, 45), q(210, 240)]);
+  assert.equal(closedShape(tall).length, 4);
+  assert.deepEqual(closedShape(box), box);
+  assert.notEqual(closedShape(box), box);
+  const small = tall.map(({ x, y }) => q(x / 3, y / 3));
+  const asWritten = [
+    [],
+    [q(8, 4)],
+    small,
+    [q(50, 50), q(130, 50), q(230, 50)],
+    [q(100, 50), q(170, 250), q(10, 250), q(76, 85)],
+    [
+      q(60, 50),
+      q(130, 110),
+      q(130, 180),
+      q(70, 220),
+      q(35, 174),
+      q(40, 80),
+      q(60, 50),
+    ],
+    shapePoints("ellipse", [q(100, 30), q(210, 280)]),
+    [q(80, 100), q(94, 112), q(130, 180), q(189, 210), q(202, 152), q(76, 80)],
+    [...box, ...box],
+  ];
+  for (const path of asWritten) assert.equal(closedShape(path), path);
 });

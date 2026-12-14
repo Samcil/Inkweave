@@ -79,7 +79,12 @@ function corners(path: Point[], tolerance: number): Point[] {
   return [];
 }
 
-function recognize(path: Point[]): Point[] {
+/** Preserve handwriting unless a large, closed polygon is unmistakable. */
+export function closedShape(path: Point[]): Point[] {
+  return path.length < 4 ? path : recognize(path, true);
+}
+
+function recognize(path: Point[], pen = false): Point[] {
   const start = path[0],
     end = path[path.length - 1];
   let left = width,
@@ -100,6 +105,7 @@ function recognize(path: Point[]): Point[] {
   }
   const gap = distance(start, end);
   if (
+    !pen &&
     gap >= 20 &&
     length <= gap * 1.08 &&
     path.every((q) => deviation(q, start, end) <= Math.max(2, gap * 0.025))
@@ -109,12 +115,13 @@ function recognize(path: Point[]): Point[] {
   const w = right - left,
     h = bottom - top,
     short = Math.min(w, h);
-  if (short < 18 || gap > short * 0.24) return path;
+  if (short < (pen ? 80 : 18) || gap > short * (pen ? 0.1 : 0.24)) return path;
 
   // Normalised area and radial error reject retraced loops and rectangles.
   const fill = Math.abs(area2) / (2 * w * h);
   const box = [point(left, top), point(right, bottom)];
   if (
+    !pen &&
     path.length >= 10 &&
     fill > 0.68 &&
     fill < 0.87 &&
@@ -138,13 +145,33 @@ function recognize(path: Point[]): Point[] {
     return ellipse(box[0], box[1]);
   }
 
-  const vertices = corners(path, Math.max(2.5, 0.065 * short));
+  // A hooked pen lift can be far from a side for a few samples. Give
+  // triangles some latitude there, but require a close fit over the whole loop.
+  const triangleLike = fill > (pen ? 0.37 : 0.25) && fill < (pen ? 0.56 : 0.59);
+  const vertices = corners(
+    path,
+    Math.max(2.5, (triangleLike ? 0.16 : 0.065) * short),
+  );
   const perimeter = vertices.reduce(
     (n, q, i) => n + distance(q, vertices[(i + 1) % vertices.length]),
     0,
   );
   if (length + gap > perimeter * 1.15) return path;
-  if (vertices.length === 3 && fill > 0.25 && fill < 0.59) {
+  if (vertices.length === 3 && triangleLike) {
+    const [a, b, c] = vertices;
+    let error = 0;
+    for (let i = 0; i < path.length; i++) {
+      const q = path[i];
+      const d = Math.min(
+        deviation(q, a, b),
+        deviation(q, b, c),
+        deviation(q, c, a),
+      );
+      const step = distance(q, path[(i + 1) % path.length]);
+      error += step * d * d;
+    }
+    if (error > (length + gap) * ((pen ? 0.09 : 0.105) * short) ** 2)
+      return path;
     const triangle = vertices.map((q) => point(q.x, q.y));
     return [...triangle, triangle[0]];
   }
