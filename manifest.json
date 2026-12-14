@@ -1,0 +1,9 @@
+{
+  "id": "inkweave",
+  "name": "Inkweave",
+  "version": "0.1.0",
+  "minAppVersion": "1.6.0",
+  "description": "Write in ink, lasso equations and link them to notes.",
+  "author": "Samcil",
+  "isDesktopOnly": false
+}

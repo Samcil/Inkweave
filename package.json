@@ -1,0 +1,28 @@
+{
+  "name": "inkweave",
+  "version": "0.1.0",
+  "description": "Write and link handwritten equations in Obsidian.",
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2020 --outfile=main.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Samcil/Inkweave.git"
+  },
+  "keywords": [],
+  "author": "Samcil",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Samcil/Inkweave/issues"
+  },
+  "homepage": "https://github.com/Samcil/Inkweave#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.16.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}
