@@ -61,6 +61,11 @@ const absInfo = (code, max, min = 0) => ({ code, info: { value: 0, minimum: min,
 // Android raises KEYCODE_STYLUS_BUTTON_PRIMARY for its side button; declaring any key (e.g.
 // ["KEY_PROG1"]) gives the virtual pen one too.
 export function inject(dev, strokes, { msPerPoint = 8, tilt = [-20, 8], name = "Inkweave test stylus", keys = [] } = {}) {
+  // Off the screen is clamped to its edge, and the bottom edge is Android's app-switch swipe:
+  // a badly aimed stroke once left Obsidian for Chrome, where the next would have landed.
+  const [w, h] = dev.rotation % 2 ? [dev.natH, dev.natW] : [dev.natW, dev.natH];
+  const off = strokes.flatMap((s) => s.points).find((q) => q.x < 0 || q.y < 0 || q.x > w || q.y > h - 50);
+  if (off) throw new Error(`Stopped: a point at ${Math.round(off.x)},${Math.round(off.y)} is off the ${w} × ${h} screen or in its bottom 50 px`);
   const lines = [];
   const cmd = (o) => lines.push(JSON.stringify({ id: 1, ...o }));
   cmd({
