@@ -26,6 +26,8 @@ export type ToolbarHost = {
   gallery: GalleryHost;
   /** Present when the host can hide its own chrome around the notebook. */
   fullscreen?: { active(): boolean; toggle(): void };
+  /** Is the tablet's pen helper set up, and answering? */
+  penHelper(): "none" | "on" | "off";
   /** Samsung's reading mode: the pen scrolls instead of writing and the ink tools step aside. */
   reading?: { active(): boolean; toggle(): void };
   eraseAll(): void;
@@ -1036,6 +1038,9 @@ export class Toolbar {
     el(this.doc, "div", "iw-section", panel, "Pen and touch");
     choice(panel, "Side button", [["hold", "On"], ["none", "Off"]], i.barrel, (barrel) => this.host.setInput({ barrel }));
     el(this.doc, "p", "iw-help", panel, i.barrel === "none" ? "The side button does nothing." : "Hold the side button and write to erase; lift the pen to get your tool back. Or tap the page with the button held to pick up the eraser, and tap again to put it down.");
+    const helper = this.host.penHelper();
+    if (i.barrel !== "none" && helper !== "none")
+      el(this.doc, "p", "iw-help", panel, helper === "on" ? "Pen helper is on: you can let the button go while erasing, and it erases until you lift the pen." : "Pen helper is not running (it stops when the tablet restarts). Until it is started again, keep the button held while you erase.");
     choice(panel, "Finger draws", [["auto", "Until pen"], ["always", "Always"], ["never", "Never"]], i.fingerDraws, (fingerDraws) => this.host.setInput({ fingerDraws }));
     toggle(panel, "Lock canvas", p.lockCanvas, (lockCanvas) => {
       this.host.setPrefs({ lockCanvas });

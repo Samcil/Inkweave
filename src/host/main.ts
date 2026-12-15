@@ -2,6 +2,7 @@
 // notebook files into the ink view. Everything else lives in core/ and engine/.
 import { MarkdownView, Modal, Notice, Plugin, TFile, WorkspaceLeaf, editorInfoField, normalizePath, type ViewState } from "obsidian";
 import { FRONTMATTER_KEY, FRONTMATTER_VALUE, isNotebookFrontmatter, newNotebookText } from "../core/format";
+import { connectPenHelper } from "../engine/pen-helper";
 import { PenProbe } from "../engine/probe";
 import { DEFAULT_SETTINGS, InkweaveSettingTab, validateSettings, type Settings } from "./settings";
 import { foldPageData } from "./fold";
@@ -15,6 +16,8 @@ export default class InkweavePlugin extends Plugin {
   settings: Settings = DEFAULT_SETTINGS;
   /** Leaves the user switched to Markdown, keyed to the file they show. */
   private markdownLeaves = new WeakMap<WorkspaceLeaf, string>();
+  /** Shared by every open notebook; connects only on a tablet where the helper was set up. */
+  readonly penHelper = connectPenHelper(window);
 
   async onload() {
     this.settings = validateSettings(await this.loadData());

@@ -4,6 +4,7 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync } from "node:fs";
+import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -1251,6 +1252,89 @@ try {
     await P.stroke(line(x - 300, y + 200, x - 200, y + 200, 6));
     assert.equal(await strokes(page), kept + 1, "after a pause the pen writes again");
     await context.close();
+  });
+
+  await step("pen helper: erasing goes on after the side button is let go, to the lift, then the tool in use writes at once", async () => {
+    // Stands in for scripts/pen-helper.sh: the same one-line reports over the same kind of connection.
+    const token = "0123456789abcdef";
+    let out;
+    let asked = 0;
+    const server = createServer((req, res) => {
+      asked++;
+      if (req.url !== `/${token}`) return res.writeHead(403).end();
+      res.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*" });
+      res.write("r 4c85 7a90 fff\n");
+      out = res;
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const { page, cdp, context, stage } = await open({ width: 1280, height: 800 });
+    const P = pen(cdp);
+    try {
+      const shown = () => page.evaluate(() => document.querySelector(".iw-toolbar .iw-btn.is-active .iw-sr")?.textContent);
+      const x = Math.round(stage.x + stage.width / 2), y = Math.round(stage.y + 300);
+      // The pen's driver knows the screen, not the page: the window's frame lies between them.
+      let frame = { x: 0, y: 0 };
+      const say = async (kind, cx, cy) => {
+        const sx = cx + frame.x, sy = cy + frame.y;
+        const hex = (v) => Math.round(v).toString(16).padStart(8, "0");
+        out.write(kind === "u" ? "u\n" : `${kind} ${hex((sx / 1280) * 0x4c85)} ${hex((sy / 800) * 0x7a90)} 00000800\n`);
+        await page.waitForTimeout(12);
+      };
+      const more = async () => {
+        await page.getByRole("toolbar", { name: "Page tools" }).getByRole("button", { name: "More options", exact: true }).click();
+        const text = await page.locator(".iw-panel").textContent();
+        await page.keyboard.press("Escape");
+        return text;
+      };
+      assert.ok(!(await more()).includes("Pen helper"), "a device without the helper is not told about it");
+      await page.evaluate((v) => {
+        localStorage.setItem("inkweave-pen-helper", v);
+        window.dispatchEvent(new Event("focus"));
+      }, `${server.address().port} ${token}`);
+      for (let i = 0; i < 50 && !out; i++) await page.waitForTimeout(50);
+      assert.ok(out, "the page connects to the helper");
+      assert.ok((await more()).includes("Pen helper is on"), "and says so");
+      const before = await strokes(page);
+      await page.evaluate(() => addEventListener("pointerdown", (e) => (window.__frame = { x: e.screenX - e.clientX, y: e.screenY - e.clientY }), { capture: true }));
+      for (let i = 0; i < 8; i++) await P.stroke(line(x - 200 + i * 50, y - 60, x - 200 + i * 50, y + 60));
+      assert.equal(await strokes(page), before + 8);
+      frame = await page.evaluate(() => window.__frame);
+      await page.waitForTimeout(500);
+      // One scrub across all eight. Half way the button goes: the real page would hear nothing more.
+      await say("d", x - 230, y);
+      for (let dx = -220; dx <= 180; dx += 10) await say("m", x + dx, y);
+      assert.equal(await shown(), "Eraser", "the eraser shows for the whole scrub");
+      assert.equal(await page.locator(".iw-erase-more").isVisible(), false, "no hint to lift and touch again");
+      await page.screenshot({ path: `${shots}/pen-helper.png` });
+      await say("u");
+      assert.equal(await strokes(page), before + 16, "every line cut in two");
+      assert.equal(await shown(), "Pen", "lifting the pen gives the tool back");
+      await P.stroke(line(x - 200, y + 160, x + 200, y + 160));
+      assert.equal(await strokes(page), before + 17, "and the next stroke writes, with no pause");
+      await btn(page, "Undo").click();
+      await btn(page, "Undo").click();
+      assert.equal(await strokes(page), before + 8, "the scrub was one step to undo");
+      // A button-held stroke elsewhere on the screen is none of the page's business.
+      await say("d", 4, 4);
+      await say("m", x, y);
+      await say("u");
+      assert.equal(await strokes(page), before + 8);
+      // The helper going away mid-scrub lifts the pen; nothing is left held.
+      await say("d", x - 230, y);
+      await say("m", x - 190, y);
+      out.end();
+      server.close();
+      await page.waitForTimeout(100);
+      assert.equal(await shown(), "Pen");
+      assert.ok((await more()).includes("Pen helper is not running"), "the page says the helper has stopped");
+      assert.ok(asked >= 1);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+      await context.close();
+    }
+    // Looking for a helper that has gone is refused by design; Chrome logs it as an error.
+    for (let i = errors.length - 1; i >= 0; i--) if (errors[i].includes("ERR_CONNECTION_REFUSED")) errors.splice(i, 1);
   });
 
   await step("0.13: reading mode; Edit toolbar by drag and tap; any paper colour from the wheel; the page refits when the area narrows; To text without a key", async () => {
