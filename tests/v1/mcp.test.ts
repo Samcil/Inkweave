@@ -41,7 +41,11 @@ async function setup() {
 test("the server lists its tools and the vault's notebooks only", async () => {
   const { client, json } = await setup();
   const names = (await client.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["add_page", "append_markdown", "create_notebook", "draw_shape", "list_notebooks", "place_math", "read_notebook", "render_page", "write_handwriting", "write_math"]);
+  assert.deepEqual(names, [
+    ...["add_page", "add_pdf_pages", "append_markdown", "arrange_page", "bookmark_page", "create_notebook", "draw_shape", "draw_strokes", "edit_text", "erase_ink"],
+    ...["fill_area", "find_ink", "highlight", "link_ink", "list_notebooks", "move_ink", "note_links", "place_math", "place_picture", "read_note"],
+    ...["read_notebook", "remove_link", "render_page", "search_vault", "style_ink", "style_page", "undo", "view_picture", "write_handwriting", "write_math", "write_note"],
+  ]);
   const list = await json("list_notebooks", {});
   assert.deepEqual(list.notebooks.map((n: { path: string }) => n.path), [NOTE], "plain notes and files outside the vault are not listed");
   assert.equal(list.notebooks[0].pages, 1);

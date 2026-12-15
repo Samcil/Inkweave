@@ -3,6 +3,8 @@
 //   folder, so the user's own vaults and settings are never touched.
 // - Drives the app over the DevTools protocol with trusted pen input.
 // Run: npm run obsidian   (OBSIDIAN_PATH overrides the executable)
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -695,6 +697,58 @@ try {
     await page.evaluate(() => app.changeTheme?.("moonstone"));
     await sleep(300);
     await page.screenshot({ path: `${shots}/obsidian-light.png` });
+  });
+
+  await step("an agent works on a notebook that is open: ink, a link, a picture and a PDF page all show, and the graph sees them", async () => {
+    const agent = new Client({ name: "obsidian-check", version: "1" });
+    await agent.connect(new StdioClientTransport({ command: process.execPath, args: ["dist/inkweave-mcp.mjs", vault], stderr: "ignore" }));
+    const call = async (name, args) => {
+      const r = await agent.callTool({ name, arguments: { path: "Agent page.md", ...args } });
+      assert.ok(!r.isError, `${name}: ${r.content[0].text}`);
+      return JSON.parse(r.content[0].text);
+    };
+    try {
+      await call("create_notebook", { paper: "grid" });
+      await until("Obsidian sees the new notebook", () => page.evaluate(() => !!app.vault.getAbstractFileByPath("Agent page.md")));
+      await page.evaluate(() => app.workspace.openLinkText("Agent page", "", false));
+      await until("it opens in the ink view", () => page.evaluate(() => app.workspace.getMostRecentLeaf()?.view.file?.path === "Agent page.md" && !!app.workspace.getMostRecentLeaf().view.canvas?.doc));
+      // Every change from here lands under the open view.
+      const { bounds } = await call("write_handwriting", { page: 1, text: "power", x: 100, y: 100, size: 40 });
+      const { link, preview } = await call("link_ink", { page: 1, area: bounds, target: "Power rule" });
+      await call("place_picture", { page: 1, file: "dot.png", x: 100, y: 300, w: 200 });
+      await call("add_pdf_pages", { pdf: "sheets.pdf", last: 1 });
+      const shown = await until("the open view follows", () =>
+        page.evaluate(() => {
+          const { doc, pictures } = app.workspace.getMostRecentLeaf().view.canvas;
+          if (doc.pages.length !== 2 || !doc.pages[0].strokes.length) return false;
+          const src = doc.pages[0].items?.[0]?.src;
+          return { regions: doc.pages[0].regions.map((r) => r.id), picture: src === "dot.png" && typeof pictures.get(src) !== "string" };
+        }),
+      );
+      assert.deepEqual(shown.regions, [link]);
+      await until("the picture is drawn", () => page.evaluate(() => typeof app.workspace.getMostRecentLeaf().view.canvas.pictures.get("dot.png") !== "string"));
+      await page.screenshot({ path: `${shots}/obsidian-agent.png` });
+      await page.evaluate(`${activeCanvas}.goToPage(1)`);
+      await until("the PDF page is drawn", () => page.evaluate(() => typeof app.workspace.getMostRecentLeaf().view.canvas.pictures.get("sheets.pdf#page=1") !== "string"), 15000);
+      await until("the graph has the link, the picture, the PDF and the preview", () =>
+        page.evaluate((preview) => {
+          const to = Object.keys(app.metadataCache.resolvedLinks["Agent page.md"] ?? {});
+          return ["Power rule.md", "dot.png", "sheets.pdf", preview].every((f) => to.includes(f));
+        }, preview),
+      10000);
+      // The person's next stroke is saved on top of the agent's work, not over it.
+      await page.evaluate(`${activeCanvas}.goToPage(0)`);
+      const penTool = page.locator(".workspace-leaf.mod-active").getByRole("button", { name: "Pen", exact: true });
+      if ((await penTool.getAttribute("aria-pressed")) !== "true") await penTool.click();
+      await page.keyboard.press("Escape");
+      const before = await page.evaluate(`${activeCanvas}.doc.pages[0].strokes.length`);
+      const box = await page.locator(".workspace-leaf.mod-active .iw-stage").boundingBox();
+      await pen.stroke(line(box.x + box.width * 0.4, box.y + box.height * 0.6, box.x + box.width * 0.6, box.y + box.height * 0.65));
+      await until("the stroke is saved", async () => (await call("read_notebook", {})).pages[0].strokes === before + 1, 8000);
+      assert.match(await fileText("Agent page.md"), new RegExp(`- \\[\\[Power rule\\]\\] !\\[\\[.*\\]\\] \\^iw-${link}`));
+    } finally {
+      await agent.close();
+    }
   });
 
   assert.deepEqual(errors, [], "no console errors");

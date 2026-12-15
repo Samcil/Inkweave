@@ -5,14 +5,16 @@ import { createServer } from "./server";
 import { Vault } from "./vault";
 
 async function main() {
-  const folder = process.argv[2];
+  const args = process.argv.slice(2);
+  const readOnly = args.includes("--read-only");
+  const folder = args.find((a) => a !== "--read-only");
   if (!folder || folder === "--help" || folder === "-h") {
-    console.error("Usage: node inkweave-mcp.mjs <vault-folder>\nAn MCP server (stdio) that reads and writes Inkweave notebooks in the vault.");
+    console.error("Usage: node inkweave-mcp.mjs <vault-folder> [--read-only]\nAn MCP server (stdio) that reads and writes the Inkweave notebooks and notes in the vault.");
     process.exit(folder ? 0 : 2);
   }
   const vault = await Vault.open(folder);
-  await createServer(vault).connect(new StdioServerTransport());
-  console.error(`Inkweave MCP server ready for ${vault.root}`);
+  await createServer(vault, { readOnly }).connect(new StdioServerTransport());
+  console.error(`Inkweave MCP server ready for ${vault.root}${readOnly ? " (read only)" : ""}`);
 }
 
 main().catch((e) => {

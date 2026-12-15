@@ -3,12 +3,14 @@
 // them directly too. Pages are numbered from 1 for agents.
 import { typesetMath } from "../core/edit";
 import { appendToHead, headBody } from "../core/format";
-import { composer, resample, seedOf, writeBox, type Box, type HersheyFonts, type Pt } from "../core/compose";
+import { composer, seedOf, writeBox, type Box, type HersheyFonts, type Pt } from "../core/compose";
 import { bounds } from "../core/geometry";
 import { layoutLatex } from "../core/latex";
-import { addStroke, insertPage, makeStroke, replacePage } from "../core/notebook";
+import { addStroke, replacePage } from "../core/notebook";
 import { shapePoints } from "../core/shapes";
-import { PAPERS, isMath, mathTex, validColour, validStyle, type Colour, type Page, type Paper, type Pen, type Stroke, type Style } from "../core/types";
+import { PAPERS, isMath, mathTex, type Page, type Paper, type Style } from "../core/types";
+import { box, checkFits, contentBottom, inkAlong, pageAt, round, styleOf, type InkOptions } from "./common";
+import { bookmarks } from "./pages";
 import { encodePng } from "./png";
 import { rasterize, type Area } from "./raster";
 import { VaultError, type Vault } from "./vault";
@@ -20,40 +22,6 @@ const allFonts = require("hersheytext/hersheytext.min.json") as HersheyFonts;
 const hand = composer({ scripts: allFonts.scripts, futural: allFonts.futural, mathlow: allFonts.mathlow, greek: allFonts.greek });
 
 const MARGIN = 40;
-const round = (n: number) => Math.round(n * 10) / 10;
-const box = (b: { x: number; y: number; w: number; h: number }) => ({ x: round(b.x), y: round(b.y), w: round(b.w), h: round(b.h) });
-
-export type InkOptions = { color?: string; pen?: Pen; width?: number };
-
-function pageAt(doc: { pages: readonly Page[] }, page: number): Page {
-  if (!Number.isInteger(page) || page < 1 || page > doc.pages.length)
-    throw new VaultError(`Page ${page} does not exist: the notebook has ${doc.pages.length} page(s), numbered from 1.`);
-  return doc.pages[page - 1];
-}
-
-function styleOf(o: InkOptions, size: number): Style {
-  const color = (o.color ?? "auto").toLowerCase() as Colour;
-  if (!validColour(color)) throw new VaultError(`Colour must be "auto" or #rrggbb, not ${o.color}.`);
-  const width = o.width ?? Math.round(Math.min(8, Math.max(1.4, size / 9)) * 10) / 10;
-  const style: Style = { pen: o.pen ?? "ballpoint", color, width };
-  if (!validStyle(style)) throw new VaultError(`Width must be between 0 and 200 page units, not ${o.width}.`);
-  return style;
-}
-
-/** The lowest ink, text-like content or picture on the page, for writing beneath. */
-function contentBottom(p: Page): number {
-  const ink = bounds(p.strokes, p.strokes.map((s) => s.id));
-  const pics = (p.items ?? []).filter((i) => !i.locked).map((i) => i.y + i.h);
-  return Math.max(ink ? ink.y + ink.h : 0, ...pics);
-}
-
-function checkFits(p: Page, b: { x: number; y: number; w: number; h: number }) {
-  if (b.x < 0 || b.y < 0 || b.x + b.w > p.width || b.y + b.h > p.height)
-    throw new VaultError(
-      `That would run off the page (ink from ${round(b.x)},${round(b.y)} to ${round(b.x + b.w)},${round(b.y + b.h)}; ` +
-        `the page is ${p.width} × ${p.height}). Choose another position or a smaller size, or add a page.`,
-    );
-}
 
 /** Add strokes for a composed box to a page, after checking it fits. */
 async function writeInk(
@@ -85,9 +53,11 @@ export async function listNotebooks(vault: Vault) {
 
 export async function readNotebook(vault: Vault, path: string) {
   const { head, doc, warnings } = await vault.read(path);
+  const contents = bookmarks(doc);
   return {
     path,
     markdown: headBody(head),
+    ...(contents.length ? { contents } : {}),
     pages: doc.pages.map((p, i) => {
       const ink = bounds(p.strokes, p.strokes.map((s) => s.id));
       return {
@@ -98,8 +68,8 @@ export async function readNotebook(vault: Vault, path: string) {
         size: { width: p.width, height: p.height },
         strokes: p.strokes.length,
         inkBounds: ink ? box(ink) : null,
-        pictures: (p.items ?? []).filter((it) => !isMath(it)).map((it) => ({ src: it.src, ...box(it), ...(it.locked ? { locked: true } : {}) })),
-        maths: (p.items ?? []).filter(isMath).map((it) => ({ latex: mathTex(it), ...box(it) })),
+        pictures: (p.items ?? []).filter((it) => !isMath(it)).map((it) => ({ id: it.id, src: it.src, ...box(it), ...(it.locked ? { locked: true } : {}) })),
+        maths: (p.items ?? []).filter(isMath).map((it) => ({ id: it.id, latex: mathTex(it), ...box(it) })),
         links: p.regions.map((r) => {
           const b = bounds(p.strokes, r.ids);
           return { id: r.id, target: r.target ?? null, strokes: r.ids.length, bounds: b ? box(b) : null };
@@ -258,15 +228,7 @@ export async function drawShape(vault: Vault, path: string, page: number, kind: 
       ys = corners.map((q) => q.y);
     const b = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
     checkFits(p, b);
-    const style = styleOf({ width: 2.6, ...o }, 22);
-    // Densified like the pen's own shapes, at about writing speed.
-    let t = 0;
-    const pts = resample(corners);
-    const samples = pts.map((q, i) => {
-      if (i) t += Math.hypot(q.x - pts[i - 1].x, q.y - pts[i - 1].y) / 0.4;
-      return { x: q.x, y: q.y, p: 0.5, t };
-    });
-    const stroke: Stroke = makeStroke(style, samples, Date.now());
+    const stroke = inkAlong(styleOf({ ...o, width: o.width ?? 2.6 }, 22), corners);
     return { head, doc: replacePage(doc, page - 1, addStroke(p, stroke)), result: { page, kind, strokes: 1, bounds: box(b) } };
   });
 }
@@ -276,16 +238,6 @@ export async function drawShape(vault: Vault, path: string, page: number, kind: 
 export async function createNotebook(vault: Vault, path: string, paper: Paper = "dots") {
   if (!PAPERS.includes(paper)) throw new VaultError(`Paper must be one of ${PAPERS.join(", ")}.`);
   return { path: await vault.create(path, paper), pages: 1 };
-}
-
-export async function addPage(vault: Vault, path: string, paper?: Paper, after?: number) {
-  if (paper !== undefined && !PAPERS.includes(paper)) throw new VaultError(`Paper must be one of ${PAPERS.join(", ")}.`);
-  return vault.update(path, ({ head, doc }) => {
-    const at = after === undefined ? doc.pages.length : after;
-    if (!Number.isInteger(at) || at < 0 || at > doc.pages.length) throw new VaultError(`after must be 0..${doc.pages.length}.`);
-    const next = insertPage(doc, at, paper);
-    return { head, doc: next, result: { page: at + 1, pages: next.pages.length, paper: next.pages[at].paper } };
-  });
 }
 
 export async function appendMarkdown(vault: Vault, path: string, markdown: string) {

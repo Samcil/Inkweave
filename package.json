@@ -6,7 +6,7 @@
     "test": "tsx --test tests/v1/*.test.ts",
     "build": "tsc --noEmit && node scripts/build.mjs",
     "browser": "node scripts/build.mjs harness && node scripts/browser.mjs",
-    "obsidian": "node scripts/build.mjs plugin && node scripts/obsidian-check.mjs",
+    "obsidian": "node scripts/build.mjs plugin && node scripts/build.mjs mcp && node scripts/obsidian-check.mjs",
     "bench": "tsx scripts/bench.ts",
     "tablet": "node scripts/tablet.mjs",
     "package": "npm run build && tsx scripts/package.mjs"
