@@ -92,8 +92,12 @@ export function eraseOn(
   );
   if (next === page.strokes) return page;
   // Fragment end points are interpolated; snap them to stored precision.
+  // Only this step's new fragments: earlier ones are already snapped and must
+  // stay the same objects, or every cached outline is rebuilt and redrawn at
+  // each step and a long scrub slows down as it goes.
+  const before = new Set(page.strokes);
   const snapped = next.map((s) =>
-    origins.has(s.id) ? { ...s, points: s.points.map(quantize) } : s,
+    origins.has(s.id) && !before.has(s) ? { ...s, points: s.points.map(quantize) } : s,
   );
   return withStrokes(page, snapped, origins);
 }

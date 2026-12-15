@@ -298,6 +298,21 @@ test("one eraser gesture cutting a linked stroke several times keeps every fragm
   assert.deepEqual(new Set(page.regions[0].ids), new Set(page.strokes.map((s) => s.id)));
 });
 
+test("a later eraser step leaves earlier fragments as the same objects (caches and redraws rely on it)", () => {
+  let page = blankPage();
+  page = addStroke(page, makeStroke(pen, line(100, 100, 500, 100, 80), 1));
+  page = addStroke(page, makeStroke(pen, line(100, 300, 500, 300, 80), 1));
+  const origins = new Map<string, string>();
+  const mode = { whole: false, highlightsOnly: false };
+  // Cut the top stroke, then move on and cut the bottom one in the same gesture.
+  const first = eraseOn(page, [{ x: 300, y: 80, p: 1 }, { x: 300, y: 120, p: 1 }], 6, mode, origins);
+  const fragments = first.strokes.filter((s) => origins.has(s.id));
+  assert.equal(fragments.length, 2);
+  const second = eraseOn(first, [{ x: 300, y: 280, p: 1 }, { x: 300, y: 320, p: 1 }], 6, mode, origins);
+  assert.equal(second.strokes.length, 4);
+  for (const f of fragments) assert.ok(second.strokes.includes(f), "an untouched fragment keeps its identity");
+});
+
 test("anything the serialiser writes, the parser reads back", () => {
   let page = blankPage();
   page = addStroke(page, makeStroke({ ...pen, width: 0.001 }, line(100, 100, 200, 100), 1));
