@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkweave in an Obsidian vault</title>
+<meta name="claude:search" content="A video tour of Inkweave, a handwriting notebook plugin for Obsidian, working with the rest of a study vault: the graph, links and backlinks, Reading and Source mode, Tasks, tags, Bases, Dataview, Calendar daily notes, Templates, PDF annotation on a tablet, Excalidraw and Spaced Repetition flashcards. Plus maths, science and medicine workflows, AI agents through Copilot and Inkweave's MCP server, and a guide for people coming from Notability or Samsung Notes. A chapter list beside a large video player, then cards and tables.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f8);--card:light-dark(#ffffff,#0c3141);--line:light-dark(#b9dce8,#164a5e);--soft:light-dark(#3d5d6b,#9fc3d0);--hot:#ff2e7e;--link:light-dark(#b0105a,#ff7fb0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:19px}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 20px}
+.lead{max-width:68ch;color:var(--soft);margin:12px 0 0}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;margin-top:24px}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+video{width:100%;display:block;border-radius:14px;background:#000;aspect-ratio:16/10}
+.now{margin-top:14px}.now p{margin:6px 0 0;color:var(--soft)}
+ol.steps{margin:12px 0 0;padding-left:22px}ol.steps li{margin:4px 0}
+.chapters{display:flex;flex-direction:column;gap:6px}
+.chapters button{all:unset;cursor:pointer;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);min-height:44px}
+.chapters button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.chapters button[aria-current=true]{border-color:var(--hot);box-shadow:inset 4px 0 0 var(--hot)}
+.chapters b{font:700 18px "Space Grotesk",sans-serif;color:var(--hot);text-align:center}
+.chapters span{font-weight:600}.chapters small{display:block;color:var(--soft);font-weight:400}
+section{margin-top:44px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card p,.card li{color:var(--soft)}.card p{margin:8px 0 0}.card ul{margin:8px 0 0;padding-left:20px}
+table{width:100%;border-collapse:collapse;margin-top:14px;background:var(--card);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Space Grotesk",sans-serif}
+pre{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow-x:auto;font:13px/1.5 ui-monospace,Consolas,monospace;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+code{font:13px ui-monospace,Consolas,monospace}
+.note{font-size:14px;color:var(--soft);margin-top:10px}
+.warn{border-left:4px solid var(--hot)}
+kbd{font:600 13px Inter,sans-serif;padding:1px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+  <h1>Handwriting that joins the rest of your vault</h1>
+  <p class="lead">An Inkweave notebook is a Markdown note. So the graph, links, backlinks, tags, Tasks, Bases, Dataview, daily notes, templates, Excalidraw and flashcards all work with handwriting too. These recordings use one study vault with typed notes on maths, science and medicine, and one handwritten lecture notebook. Chapter 7 is from a Galaxy Tab with an S Pen; the others are Obsidian on a desktop.</p>
+
+  <div class="stage">
+    <div>
+      <video id="player" controls playsinline preload="metadata"></video>
+      <div class="now"><h2 id="title"></h2><p id="why"></p><ol class="steps" id="steps"></ol></div>
+    </div>
+    <nav class="chapters" id="chapters" aria-label="Chapters"></nav>
+  </div>
+
+  <section>
+    <h2>Equations: written, typed and typeset</h2>
+    <p class="lead">Obsidian renders <code>$…$</code> and <code>$$…$$</code> in every note. Inkweave meets that from the handwriting side, so the same equation can be ink, LaTeX or both.</p>
+    <div class="grid">
+      <div class="card"><h3>Write it, get LaTeX</h3><p>Lasso handwritten maths and press To LaTeX. You can edit the result with a live preview, then Place on page (typeset maths replaces the ink; undo brings it back), Insert into note, or Copy. <a href="../tutorial/index.html#latex" data-tutorial="latex">Watch it on the tablet</a>.</p></div>
+      <div class="card"><h3>Write it, get text</h3><p>To text turns a line of handwriting into Markdown in the same note, where search and the graph can see it. <a href="../tutorial/index.html#text" data-tutorial="text">Watch it</a>.</p></div>
+      <div class="card"><h3>Type it fast</h3><p>Latex Suite (1.14.7 in the demo) expands snippets as you type: <code>dm</code> opens a display block, <code>x/</code> starts a fraction, <code>@t</code> gives θ. The demo vault's "Latex Suite snippets" note lists the useful ones.</p></div>
+      <div class="card"><h3>Typeset maths on the page reads anywhere</h3><p>Maths placed on a page is stored as LaTeX, so Reading view, embeds and agents all see the formula rather than a picture of it (chapter 3).</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Workflows by subject</h2>
+    <div class="grid" id="fields"></div>
+  </section>
+
+  <section>
+    <h2>Templates</h2>
+    <p class="lead">"Template" means three different things here. They work together.</p>
+    <div class="grid">
+      <div class="card"><h3>Obsidian's Templates and Daily notes</h3><p>Built in. The demo's daily notes come from <code>Templates/Lecture day.md</code>: a dated heading, a link to the lecture notebook, and prompts for what you studied. Settings › Daily notes › Template file location points at it.</p>
+<pre># {{date:dddd D MMMM YYYY}}
+
+**Lecture:** handwritten in [[Lecture notebook]] (pages ).</pre></div>
+      <div class="card"><h3>Templater, for logic</h3><p>The community Templater plugin (2.27.0 at the time of writing) runs JavaScript in templates: dates, prompts, moving the file. The same heading in Templater:</p>
+<pre># &lt;% tp.date.now("dddd D MMMM YYYY") %&gt;
+&lt;% tp.file.cursor() %&gt;</pre><p>Use one plugin or the other for a given template: Templates doesn't understand <code>&lt;% %&gt;</code>.</p></div>
+      <div class="card"><h3>Inkweave's page templates</h3><p>For paper, not text. Insert › New page opens a gallery of papers (lined, squared, dotted, graph, Cornell, music and more), plus My templates: any page you save, kept as a one-page notebook in the <code>Inkweave templates</code> folder. More options › Page template restyles the current page, including any paper colour.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Agents: let AI work with your notebooks</h2>
+    <p class="lead">Copilot for Obsidian (4.1.2, December 2026) calls itself the most-downloaded AI plugin for Obsidian. Version 4 runs a coding agent inside your vault: OpenCode, Claude Code or Codex. Inkweave ships an MCP server, a small program that gives any such agent tools for notebooks. Together, an agent can read your handwriting, write on a page and wire what it finds into the graph.</p>
+    <div class="grid">
+      <div class="card"><h3>What the agent can do</h3><ul>
+        <li><b>Read:</b> list notebooks, read each page's paper, typeset maths and linked ink (with each link's target note), and render a page to an image to read the handwriting itself.</li>
+        <li><b>Write:</b> handwriting, maths in your hand or typeset, shapes, new notebooks and pages.</li>
+        <li><b>Connect:</b> add Markdown to the notebook, so <code>[[links]]</code> and <code>#tags</code> it writes become edges in the graph and entries in backlinks.</li>
+      </ul></div>
+      <div class="card"><h3>Ask it things like</h3><ul>
+        <li>"Read pages 1–4 of Lecture notebook and add a summary with links to the topic notes that exist."</li>
+        <li>"Which topics in Maths/ have no handwritten working yet? Add a page for each with the question written at the top."</li>
+        <li>"Check my working on page 7 against the handout and write corrections in the margin in red."</li>
+      </ul></div>
+      <div class="card"><h3>Not yet</h3><p>The agent can't tint ink into a link, as lasso › Link to note does, so linking a region is still yours. Agents run on desktop (Copilot's Agent needs local processes), and a notebook open on another device picks up the change when the file syncs.</p></div>
+    </div>
+    <h3 style="margin-top:22px">Set it up</h3>
+    <ol class="steps">
+      <li>Build the server from the Inkweave repository: <code>node scripts/build.mjs mcp</code> makes <code>dist/inkweave-mcp.mjs</code>, one file that runs with Node 22.</li>
+      <li>In Copilot, connect an agent: Settings › Copilot › Basic › Agents.</li>
+      <li>Give that agent the server. With Claude Code, which Copilot runs with your existing Claude Code login:
+<pre>claude mcp add inkweave -- node /path/to/inkweave-mcp.mjs /path/to/your/vault</pre>
+      Or, with a Copilot Supporter licence, Settings › Copilot › Connectors › Add custom connector, and paste:
+<pre>{ "mcpServers": { "inkweave": {
+  "command": "node",
+  "args": ["/path/to/inkweave-mcp.mjs", "/path/to/your/vault"] } } }</pre>
+      Do one or the other: Copilot warns that an agent given the same server twice sees every tool twice.</li>
+      <li>Start a new chat (or press Reload on "settings changed") and ask it to list your notebooks.</li>
+    </ol>
+    <p class="note">The server only touches <code>.md</code> files with <code>inkweave: notebook</code> inside the vault folder you give it. It writes atomically, checks every write reads back, and redoes its change if Obsidian saved the file in between. Prompts and anything the agent reads go to the model you chose (Anthropic, OpenAI, a local model…), not to Inkweave.</p>
+  </section>
+
+  <section>
+    <h2>Coming from Notability or Samsung Notes</h2>
+    <p class="lead">What you'll recognise, what's different, and what isn't there yet.</p>
+    <table class="stack">
+      <thead><tr><th>You're used to</th><th>In Inkweave</th></tr></thead>
+      <tbody id="switch"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <div class="card warn">
+      <h3>A note for clinical and confidential work</h3>
+      <p>Handwriting stays in your vault until you press something that reads it. To text sends the selected ink to Google's handwriting service by default, or to the AI provider you set. To LaTeX goes to your provider, and an agent sends what it reads to its model. Don't send patient-identifiable or otherwise confidential notes through any of them unless your organisation has approved that service. Everything else, links, graph and templates included, runs on your device.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Try it with the same vault</h2>
+    <p class="lead">The demo notes, handout and lecture notebook are in the repository. One command copies them into a vault and installs the same plugin versions, each file checked against its sha256.</p>
+<pre>node scripts/demo-vault.mjs "/path/to/a/test vault"
+# rebuild the lecture notebook (and its link previews) from code, if you change it:
+npx tsx scripts/demo-notebook.mjs</pre>
+    <p class="note">Then open the vault, turn off Restricted mode when Obsidian asks, and start at "Start here". Use a test vault: the script adds its plugins to that vault's list.</p>
+  </section>
+
+  <p class="note">Recorded with Inkweave 0.13.2 on Obsidian 1.15.1 (desktop) and Obsidian 1.15 on a Galaxy Tab (chapter 7). Plugins: Tasks 8.7.0, Dataview 0.5.68, Calendar 1.5.10, Excalidraw 2.30.1, PDF++ 0.40.31, Latex Suite 1.14.7, Spaced Repetition 1.15.4. Bases, Daily notes and Templates are built into Obsidian.</p>
+</div>
+
+<script>
+{
+const S = [
+  { id:"graph", n:1, t:"The graph", s:"a notebook is a node", why:"Handwriting sits in the graph beside typed notes, linked to every topic it covers.",
+    steps:["Open graph view: the lecture notebook is one node among the topic notes.","Open the notebook, then its local graph: every topic its ink links to.","Links come from inked regions (chapter 2) and from any [[link]] in the notebook's text."] },
+  { id:"links", n:2, t:"Links and backlinks", s:"ink that points to a note", why:"Tinted ink is a link. Its target note lists the notebook in its backlinks.",
+    steps:["Pick the Lasso and circle some linked ink: the selection bar shows the note's name.","Press it to open the note.","The note's backlinks list the notebook.","To make a link: lasso ink, press Link to note, then pick a note or type a new name."] },
+  { id:"reading", n:3, t:"Reading and Source mode", s:"pages, never raw data", why:"A notebook reads well everywhere Obsidian shows Markdown.",
+    steps:["Embed a linked region in any note with ![[Notebook#^iw-…]]: it shows as the ink.","Open the notebook as Markdown: ⋮ › Open as Markdown.","Source mode folds the stroke data into one line; the link list above it stays short.","Reading view draws every page, typeset maths included.","Open as notebook on the fold takes you back."] },
+  { id:"tasks", n:4, t:"Tasks, tags and tables", s:"Tasks, Bases, Dataview", why:"Plan revision in the same vault, and query notes and notebooks alike.",
+    steps:["Write tasks with due dates (Tasks plugin) and tick them off.","A tasks query collects what is due across the vault.","Click a tag to see every note with it.","Bases (built in) or Dataview turns properties into a table."] },
+  { id:"daily", n:5, t:"Daily notes and Calendar", s:"each day links to its lecture", why:"The day's note is the index to what you wrote that day.",
+    steps:["Calendar opens or creates each day's note.","The daily note template adds a link to the lecture notebook.","Note which pages, link them, and one click opens the handwriting."] },
+  { id:"pdf", n:6, t:"An annotated handout", s:"what it looks like after", why:"A PDF's pages become notebook pages to write on; the PDF file is never changed.",
+    steps:["The handout is pages 5–7 of the lecture notebook.","Highlight its text, ring the key lines, write in the margins.","Practice answers go in the boxes on the page.","Margin notes linked to topics show up in each topic's backlinks."] },
+  { id:"annotate", n:7, t:"Annotating a PDF on a tablet", s:"S Pen, start to finish", why:"The same workflow recorded on a Galaxy Tab: insert, write, highlight, link.",
+    steps:["Insert › PDF pages from vault, then type to find the handout.","Write the working in the answer box.","The highlighter goes behind the printed text.","Lasso the answer › Link to note › ECG basics: the ink is tinted and the note gets a backlink."] },
+  { id:"excalidraw", n:8, t:"Excalidraw diagrams", s:"typed diagrams, linked", why:"Clean diagrams live in Excalidraw, handwriting in Inkweave, linked both ways.",
+    steps:["The cardiac cycle note embeds its diagram.","The diagram's text links back to the notes and the notebook.","Lasso ink › Link to note can point at the diagram too: it is a note like any other."] },
+  { id:"flashcards", n:9, t:"Flashcards", s:"Spaced Repetition", why:"Turn what you wrote into recall practice, maths included.",
+    steps:["Write cards as question::answer lines in any note.","Review flashcards opens a deck; recall first, then show the answer.","Rate how well you knew it; the plugin schedules the next review."] },
+];
+const F = [
+  ["Maths",["Write proofs and working on squared paper; Auto-fix tidies graphs and shapes while letters stay as written.","Lasso a final result › To LaTeX › Place on page, so it reads cleanly and stays searchable as LaTeX.","Link each method (chain rule, integration by parts) to its topic note: backlinks become a list of every place you used it."]],
+  ["Science",["Sketch the experiment set-up with shapes and arrows; record the method as typed steps in the same note.","Draw graphs as axes plus a curve: curves are fitted (parabola, sine or a smooth spline).","Insert a lab handout as PDF pages and annotate it; to-dos go in Tasks with due dates."]],
+  ["Medicine",["Annotate lecture handouts and ECG strips as PDF pages; ring the finding and link it to the condition's note.","Diagrams such as the cardiac cycle live in Excalidraw, linked to the handwritten explanation.","Turn high-yield facts into question::answer flashcards. Read the privacy note below before recognising any patient notes."]],
+];
+const W = [
+  ["Pen, highlighter, eraser, lasso","The same tools, with pressure. Highlighter lines snap straight by default, and over a PDF they follow its text."],
+  ["Hold the S Pen button to erase (Samsung)","The same: hold and scrub; lift and the pen is back. Android's browser engine can't see the button released mid-stroke, so if you let go mid-scrub, touch down again within about a second to carry on erasing."],
+  ["Notebooks and dividers","Each notebook is a Markdown file; folders, tags and the file list organise them. Bookmarked pages and a PDF's own chapters appear in Contents."],
+  ["Paper templates","Insert › New page: a gallery of papers, any paper colour, and your own saved pages under My templates."],
+  ["Shape recognition (hold at the end)","Auto-fix shapes: draw and pause. Arrows can be drawn in two strokes."],
+  ["Convert handwriting to text","Lasso › To text. Free by default (Google); Claude, Gemini or OpenAI if you add a key."],
+  ["Maths conversion","Lasso › To LaTeX (needs an AI key), then place typeset maths on the page."],
+  ["Search inside handwriting","Search finds text you've converted with To text, and the links listed in the notebook. Ink you haven't converted isn't indexed."],
+  ["PDF markup","Insert the PDF's pages and write on them; the original PDF stays untouched beside the notebook."],
+  ["Audio recording","Insert › Voice recording saves an audio file and embeds it in the note. Ink doesn't replay in step with the audio, as it does in Notability."],
+  ["Sync","Obsidian Sync or any file-sync service: a notebook is one Markdown file."],
+  ["Nothing like it","Links from ink to notes, backlinks, the graph, embeds of handwriting in typed notes, queries across both, and agents that can read and write your pages."],
+];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const player = document.getElementById("player"), nav = document.getElementById("chapters");
+nav.innerHTML = S.map((c) => `<button data-id="${c.id}"><b>${c.n}</b><span>${esc(c.t)}<small>${esc(c.s)}</small></span></button>`).join("");
+function show(id, play) {
+  const c = S.find((x) => x.id === id) || S[0];
+  player.src = `${c.id}.mp4`;
+  player.poster = `${c.id}.png`;
+  document.getElementById("title").textContent = `${c.n}. ${c.t}`;
+  document.getElementById("why").textContent = c.why;
+  document.getElementById("steps").innerHTML = c.steps.map((s) => `<li>${esc(s)}</li>`).join("");
+  for (const b of nav.querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.id === c.id));
+  if (play) player.play().catch(() => {});
+}
+nav.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { history.replaceState(null, "", "#" + b.dataset.id); show(b.dataset.id, true); } });
+player.addEventListener("ended", () => { const i = S.findIndex((c) => player.src.endsWith(`/${c.id}.mp4`) || player.src.endsWith(`${c.id}.mp4`)); if (i >= 0 && i < S.length - 1) show(S[i + 1].id, true); });
+addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1));
+document.getElementById("fields").innerHTML = F.map(([h, items]) => `<div class="card"><h3>${esc(h)}</h3><ul>${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("");
+document.getElementById("switch").innerHTML = W.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+}
+</script>
+</body>
+</html>
