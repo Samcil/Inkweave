@@ -562,6 +562,49 @@ try {
     await page.waitForFunction(() => app.workspace.getMostRecentLeaf()?.view.getViewType() === "inkweave-notebook");
   });
 
+  await step("the note's text is edited in place: an inserted equation is undone, changed, moved to the page or deleted, and the file follows", async () => {
+    const leaf = page.locator(".workspace-leaf.mod-active");
+    const path = await page.evaluate(() => app.workspace.getActiveFile().path);
+    const before = await fileText(path);
+    const head = (t) => t.split("%% Inkweave")[0];
+    const blocks = leaf.locator(".iw-note-block");
+    const count = await blocks.count();
+    const card = leaf.locator(".iw-dialog");
+    const press = (name) => card.getByRole("button", { name, exact: true }).click();
+    const insert = () => page.evaluate(`${activeCanvas}.addToNote("$$\\n\\\\frac{dy}{dx} = 2x\\n$$")`);
+    const strokes = () => page.evaluate(`${activeCanvas}.doc.pages[0].strokes.length`);
+    const ink = await strokes();
+    await insert();
+    await until("the equation saved in the note's Markdown", async () => head(await fileText(path)).includes("$$\n\\frac{dy}{dx} = 2x\n$$"));
+    assert.equal(await blocks.count(), count + 1);
+    await until("the note's maths typeset", () => blocks.last().locator("mjx-container").count());
+    await page.screenshot({ path: `${shots}/obsidian-note-text.png` });
+    await leaf.getByRole("toolbar", { name: "Ink tools" }).getByRole("button", { name: "Undo", exact: true }).click();
+    await until("undo took it out of the file", async () => head(await fileText(path)) === head(before));
+    assert.equal(await strokes(), ink, "undo left the ink alone");
+    await insert();
+    await blocks.last().locator(".iw-note-md").click();
+    await card.getByLabel("Note text (editable)").fill("\\frac{dy}{dx} = 3x^2");
+    await page.screenshot({ path: `${shots}/obsidian-note-edit.png` });
+    await press("Save");
+    await until("the change saved", async () => head(await fileText(path)).includes("\\frac{dy}{dx} = 3x^2"));
+    assert.ok(!head(await fileText(path)).includes("= 2x"), "the old equation is gone");
+    await blocks.last().locator(".iw-note-md").click();
+    await press("Move to page");
+    await until("the maths moved to a page line", async () => {
+      const t = await fileText(path);
+      return head(t) === head(before) && /^- math \$\\frac\{dy\}\{dx\} = 3x\^2\$/m.test(t);
+    });
+    await page.evaluate(`${activeCanvas}.undo()`);
+    await until("one undo brings it back to the text", async () => {
+      const t = await fileText(path);
+      return head(t).includes("= 3x^2") && !/^- math .*3x\^2/m.test(t);
+    });
+    await blocks.last().getByRole("button", { name: "Edit note text", exact: true }).click();
+    await press("Delete");
+    await until("deleted from the file", async () => head(await fileText(path)) === head(before));
+  });
+
   await step("on a tablet, Obsidian's button styles don't leak into Inkweave's (colour dots stay round, page thumbnails don't cover their delete buttons)", async () => {
     // Obsidian styles every <button>: a background and shadow, and on tablets
     // 4px 20px padding (".is-tablet button:not(.clickable-icon)"). Desktop
@@ -697,6 +740,40 @@ try {
     await page.evaluate(() => app.changeTheme?.("moonstone"));
     await sleep(300);
     await page.screenshot({ path: `${shots}/obsidian-light.png` });
+  });
+
+  await step("a notebook Obsidian indexes before its tab has finished opening still ends in the ink view", async () => {
+    // A tablet is slow enough for this; here the Markdown view is made slow,
+    // before it knows its file and then while it loads it.
+    for (const method of ["setState", "onLoadFile"]) {
+      await page.evaluate(async (method) => {
+        const md = await app.vault.create(`Slow plain ${method}.md`, "Plain\n");
+        const leaf = app.workspace.getLeaf("tab");
+        await leaf.openFile(md);
+        const proto = Object.getPrototypeOf(leaf.view);
+        const own = Object.hasOwn(proto, method);
+        const original = proto[method];
+        const path = `Slow notebook ${method}.md`;
+        let indexed = false;
+        const ref = app.metadataCache.on("changed", (f) => void (indexed ||= f.path === path));
+        proto[method] = async function (...args) {
+          for (let i = 0; i < 100 && !indexed; i++) await new Promise((r) => setTimeout(r, 50));
+          await new Promise((r) => setTimeout(r, 100));
+          return original.apply(this, args);
+        };
+        try {
+          const file = await app.vault.create(path, "---\ninkweave: notebook\n---\n");
+          await app.workspace.getLeaf("tab").openFile(file);
+          if (!indexed) throw new Error("the file was never indexed");
+        } finally {
+          if (own) proto[method] = original;
+          else delete proto[method];
+          app.metadataCache.offref(ref);
+        }
+      }, method);
+      await until(`the ink view (slow ${method})`, async () => (await activeType()) === "inkweave-notebook", 4000);
+      await page.evaluate(() => app.workspace.getMostRecentLeaf().detach());
+    }
   });
 
   await step("an agent works on a notebook that is open: ink, a link, a picture and a PDF page all show, and the graph sees them", async () => {

@@ -9,7 +9,7 @@ import { validTarget } from "./format";
 import { clampTransform, removeStrokes, selectionBox, transformStrokes, withItems, withStrokes } from "./notebook";
 import { beneath, strokeOpacity } from "./outline";
 import { shapePoints } from "./shapes";
-import { MATH_PREFIX, PAGE_HEIGHT, PAGE_WIDTH, blankPage, fitItem, isHighlighter, newId, validStyle, validTex, type Doc, type Item, type Page, type Point, type Sample, type Stroke, type Style } from "./types";
+import { MATH_PREFIX, PAGE_HEIGHT, PAGE_WIDTH, blankPage, fitItem, isHighlighter, isMath, newId, validStyle, validTex, type Doc, type Item, type Page, type Point, type Sample, type Stroke, type Style } from "./types";
 
 /** Remove every stroke and link on the page (Samsung's "Erase all"). */
 export function eraseAll(page: Page): Page {
@@ -316,14 +316,31 @@ export function restyleOn(page: Page, path: readonly Point[], radius: number, ch
  * when the LaTeX cannot be stored.
  */
 export function typesetMath(page: Page, ids: readonly string[], tex: string, box: { x: number; y: number; w: number; h: number }): { page: Page; id?: string } {
-  const one = tex
+  const r = placeTex(page, tex, box);
+  return r.id ? { page: removeStrokes(r.page, ids), id: r.id } : r;
+}
+
+/** LaTeX as a maths line holds it: one line, without its $ signs. */
+export const oneLine = (tex: string) =>
+  tex
     .replace(/^\s*\$\$?|\$\$?\s*$/g, "")
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean)
     .join(" ");
+
+/** Put typeset maths on a page. No id, and the same page, when the LaTeX cannot be stored. */
+export function placeTex(page: Page, tex: string, box: { x: number; y: number; w: number; h: number }): { page: Page; id?: string } {
+  const one = oneLine(tex);
   if (!validTex(one)) return { page };
   const item: Item = { id: newId(), src: MATH_PREFIX + one, ...fitItem({ x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.w), h: Math.round(box.h) }) };
-  const without = removeStrokes(page, ids);
-  return { page: withItems(without, [...(without.items ?? []), item]), id: item.id };
+  return { page: withItems(page, [...(page.items ?? []), item]), id: item.id };
+}
+
+/** Change the LaTeX of maths on a page, where it stands. The same page when nothing changes or it cannot be stored. */
+export function retypeset(page: Page, id: string, tex: string): Page {
+  const src = MATH_PREFIX + oneLine(tex);
+  const old = page.items?.find((i) => i.id === id);
+  if (!old || !isMath(old) || old.src === src || !validTex(src.slice(MATH_PREFIX.length))) return page;
+  return withItems(page, page.items!.map((i) => (i === old ? { ...i, src } : i)));
 }

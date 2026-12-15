@@ -2,7 +2,7 @@
 // No Obsidian imports: the host passes callbacks for links, saving and
 // recognition.
 import { repeatStep, stepBetween } from "../core/repeat";
-import { clipText, duplicatePage, eraseAll, importPdf, movePage, parseClip, pasteStrokes, placePicture, restyle, typesetMath, type StylePatch } from "../core/edit";
+import { clipText, duplicatePage, eraseAll, importPdf, movePage, parseClip, oneLine, pasteStrokes, placePicture, placeTex, restyle, retypeset, typesetMath, type StylePatch } from "../core/edit";
 import type { Box } from "../core/geometry";
 import { History } from "../core/history";
 import {
@@ -22,9 +22,10 @@ import {
 } from "../core/notebook";
 import { addTocEntry, contentsRows, editTocRow, removeTocEntry, type PdfOutline } from "../core/toc";
 import { applyTemplate, pageFromTemplate, templateFromPage, tintPage, type Template } from "../core/template";
+import { appendBlock, replaceBlock, soleMath, type NoteBlock } from "../core/note-text";
 import { toMarkdown, type RecognizeKind } from "../core/recognize";
 import { linkAt, pdfFiles, pdfSource, placeLayer, quoteMarkdown, type TextLayer } from "../core/textbook";
-import { isMark, type Colour, type Doc, type Page, type Point, type Region, type Sample, type Stroke, type Tint } from "../core/types";
+import { isMark, isMath, mathTex, validTex, type Colour, type Doc, type Page, type Point, type Region, type Sample, type Stroke, type Tint } from "../core/types";
 import { inkLines } from "../core/handwriting";
 import { pageColours } from "./paper-colour";
 import { DEFAULT_INPUT, InputMachine, bindPointer, type Action, type InputEvent, type InputPrefs, type PointerKind, type RawPoint } from "./input";
@@ -37,6 +38,7 @@ import type { PenHelper } from "./pen-helper";
 import { Toolbar } from "./toolbar";
 import type { GalleryHost, TemplateStore } from "./templates";
 import { openGuide } from "./guide";
+import { NotePanel } from "./note-panel";
 import {
   DEFAULT_PREFS,
   EraserTool,
@@ -70,8 +72,8 @@ export type InkCanvasOptions = {
   /** Read handwriting in a PNG (base64) as text or LaTeX. */
   /** Read the selected ink: a picture of it and its strokes grouped into lines. `by` names who read it. */
   recognize?(input: { png: string; lines: Point[][][] }, kind: RecognizeKind): Promise<{ text: string; by: string }>;
-  /** Put Markdown into the note's text. */
-  insertText?(markdown: string): void;
+  /** The note's own text (its Markdown, shown above the pages) was changed here: keep it. Without this there is no note text. */
+  onNote?(body: string): void;
   /** Render Markdown (maths included) into an element, as the note would show it. */
   renderMarkdown?(markdown: string, into: HTMLElement): void;
   /** Typeset LaTeX (display style) into an element, for maths placed on a page. */
@@ -107,6 +109,7 @@ export type Imported =
   | { kind: "picture"; src: string; w: number; h: number }
   | { kind: "pdf"; file: string; sizes: { w: number; h: number }[] };
 
+type Snapshot = { doc: Doc; note: string };
 type Gesture = { page: number; before: Doc; start: number; kind: PointerKind; tool: Tool };
 
 /** Pull this far (CSS px) past the last page to add one. */
@@ -118,8 +121,9 @@ export class InkCanvas implements ToolHost {
   readonly el: HTMLDivElement;
   readonly renderer: Renderer;
   readonly toolbar: Toolbar;
-  /** Host-owned area above the pages, for the note's Markdown text. */
-  readonly noteSlot: HTMLDivElement;
+  /** The note's own Markdown, and the panel above the pages that shows it. */
+  private noteText = "";
+  private notePanel!: NotePanel;
   private machine: InputMachine;
   private stage: HTMLDivElement;
   private selBar: HTMLDivElement;
@@ -136,7 +140,8 @@ export class InkCanvas implements ToolHost {
   private pages: PagesPanel;
   readonly pictures: Pictures;
   private maths: MathLayer;
-  private history = new History<Doc>(200);
+  /** Undo covers the pages and the note's text together: what went from one to the other comes back whole. */
+  private history = new History<Snapshot>(200);
   private gesture?: Gesture;
   private timer = 0;
   private inertia = 0;
@@ -179,8 +184,6 @@ export class InkCanvas implements ToolHost {
     const main = el(d, "div", "iw-main", this.el);
     this.banner = el(d, "div", "iw-banner", main);
     this.banner.hidden = true;
-    this.noteSlot = el(d, "div", "iw-note", main);
-    this.noteSlot.hidden = true;
     const body = el(d, "div", "iw-body", main);
     this.stage = el(d, "div", "iw-stage-wrap", body);
     this.renderer = new Renderer(this.stage);
@@ -295,6 +298,9 @@ export class InkCanvas implements ToolHost {
       this.toolbar.tips,
     );
     body.prepend(this.pages.el);
+    const plain = (markdown: string, into: HTMLElement) => void (into.textContent = markdown);
+    this.notePanel = new NotePanel(main, this.toolbar.tips, opts.renderMarkdown ?? plain, (block) => this.editNote(block));
+    body.before(this.notePanel.el);
     this.renderer.setDoc(doc);
     this.unbind = bindPointer(this.stage, this.machine, (a, e) => this.onActions(a, e), (dx, dy, zoom, x, y) => this.onWheel(dx, dy, zoom, x, y), { above: this.renderer.root }, opts.penHelper);
     this.el.addEventListener("keydown", (e) => this.onKey(e));
@@ -325,6 +331,23 @@ export class InkCanvas implements ToolHost {
     if (!this.fitted) this.layoutChanged();
     else this.setView(this.renderer.view);
     this.refreshChrome();
+  }
+
+  /** The note's text as the file has it: on opening, or after a change on disk. */
+  setNote(body: string) {
+    if (body === this.noteText) return;
+    this.noteText = body;
+    // Older steps hold text the file no longer has.
+    this.history.clear();
+    this.notePanel.show(body);
+    this.refreshChrome();
+  }
+
+  /** Put Markdown at the end of the note's text, as one undo step, and say so. */
+  addToNote(markdown: string, done = "Added to Note text, above the page. Tap it there to edit") {
+    if (this.readOnly) return this.setStatus("This notebook is read-only");
+    this.commit(this.doc, undefined, appendBlock(this.noteText, markdown));
+    this.setStatus(done);
   }
 
   setReadOnly(message?: string) {
@@ -438,11 +461,9 @@ export class InkCanvas implements ToolHost {
   /** After a highlight on printed text, offer to quote it in the note. */
   highlighted(_page: number, text: string, src: string) {
     const from = pdfSource(src);
-    const insert = this.opts.insertText;
-    if (!from || !insert || !text) return;
+    if (!from || !this.opts.onNote || !text) return;
     this.toolbar.offer(`Quote in note: “${text.length > 40 ? text.slice(0, 38) + "…" : text}”`, () => {
-      insert(quoteMarkdown(text, from.file, from.page));
-      this.setStatus("Quoted in the note");
+      this.addToNote(quoteMarkdown(text, from.file, from.page), "Quoted in Note text, above the page");
     });
   }
 
@@ -499,13 +520,13 @@ export class InkCanvas implements ToolHost {
 
   undo() {
     if (this.gesture || this.readOnly) return;
-    const prev = this.history.undo(this.doc);
+    const prev = this.history.undo(this.snapshot());
     if (prev) this.applyHistory(prev);
   }
 
   redo() {
     if (this.gesture || this.readOnly) return;
-    const next = this.history.redo(this.doc);
+    const next = this.history.redo(this.snapshot());
     if (next) this.applyHistory(next);
   }
 
@@ -774,7 +795,7 @@ export class InkCanvas implements ToolHost {
     if (g.tool === this.tools.eraser) this.renderer.setOverlay({ ...this.renderer.overlay, hover: undefined });
     if (this.doc !== g.before) {
       this.coalesce = undefined;
-      this.history.record(g.before);
+      this.history.record(this.snapshot(g.before));
       this.changed();
     }
     this.refreshChrome();
@@ -961,11 +982,14 @@ export class InkCanvas implements ToolHost {
   }
 
   /** A whole-document edit outside a gesture: one undo step (or one per `coalesce` key). */
-  private commit(doc: Doc, coalesce?: string) {
+  private commit(doc: Doc, coalesce?: string, note = this.noteText) {
     // Read-only (damaged file): nothing may change, or it would look saved.
-    if (doc === this.doc || this.readOnly) return;
-    if (!coalesce || coalesce !== this.coalesce) this.history.record(this.doc);
+    if ((doc === this.doc && note === this.noteText) || this.readOnly) return;
+    if (!coalesce || coalesce !== this.coalesce) this.history.record(this.snapshot());
     this.coalesce = coalesce;
+    const added = note.length > this.noteText.length && note.startsWith(this.noteText);
+    this.keepNote(note, added);
+    if (doc === this.doc) return this.refreshChrome();
     this.doc = doc;
     const { width, height } = this.renderer.docLayout;
     this.renderer.setDoc(doc);
@@ -977,8 +1001,23 @@ export class InkCanvas implements ToolHost {
     this.refreshChrome();
   }
 
-  private applyHistory(doc: Doc) {
+  private snapshot(doc = this.doc): Snapshot {
+    return { doc, note: this.noteText };
+  }
+
+  /** Show the note's text and have the host save it, if it changed. */
+  private keepNote(note: string, added = false) {
+    if (note === this.noteText) return;
+    this.noteText = note;
+    this.notePanel.show(note, added);
+    this.opts.onNote?.(note);
+  }
+
+  private applyHistory({ doc, note }: Snapshot) {
     this.coalesce = undefined;
+    this.keepNote(note);
+    this.setStatus("");
+    if (doc === this.doc) return this.refreshChrome();
     this.doc = doc;
     this.renderer.setDoc(doc);
     this.setView(this.renderer.view);
@@ -1274,12 +1313,13 @@ export class InkCanvas implements ToolHost {
     }
   }
 
-  private showResult(out: HTMLElement, text: string, kind: RecognizeKind, sel: Selection) {
+  /** A text box with a live preview under it, for recognised text, note text and maths on a page. */
+  private textEditor(out: HTMLElement, text: string, kind: RecognizeKind, label: string) {
     const d = this.el.ownerDocument;
     const area = el(d, "textarea", "iw-result", out);
     area.value = text;
     area.rows = Math.min(10, Math.max(3, text.split("\n").length + 1));
-    area.setAttribute("aria-label", "Recognised text (editable)");
+    area.setAttribute("aria-label", label);
     // See the maths as it will look while correcting the LaTeX.
     const render = this.opts.renderMarkdown;
     if (render) {
@@ -1297,26 +1337,79 @@ export class InkCanvas implements ToolHost {
       show();
     }
     const row = el(d, "div", "iw-dialog-actions", out);
+    const button = (iconName: string, text: string, run: () => void, desc?: string, cls?: string) =>
+      iconButton(row, this.toolbar.tips, iconName, text, run, { text, desc, cls });
+    return { value: () => area.value.trim(), button };
+  }
+
+  /** Change or remove one piece of the note's text, or move its maths onto the page. */
+  private editNote(block: NoteBlock) {
+    if (this.readOnly) return this.setStatus("This notebook is read-only");
+    const body = this.noteText;
+    const was = body.slice(block.from, block.to);
+    const tex = soleMath(was);
+    const kind = tex === undefined ? "text" : "math";
+    this.setSelection(undefined);
+    const edit = this.textEditor(this.openDialog(tex === undefined ? "Edit note text" : "Edit maths in the note"), tex ?? was, kind, "Note text (editable)");
+    /** Undo or a change on disk may have come first: then these positions mean nothing. */
+    const write = (markdown: string, doc = this.doc) => {
+      this.closeDialog();
+      if (this.noteText !== body) return this.setStatus("The note changed meanwhile: tap the text again");
+      this.commit(doc, undefined, replaceBlock(body, block, markdown));
+    };
+    edit.button("trash", "Delete", () => {
+      write("");
+      this.setStatus("Deleted from the note. Undo brings it back");
+    }, "Takes it out of the note. Undo brings it back.");
+    if (kind === "math")
+      edit.button("text", "Move to page", () => {
+        const i = this.currentPage();
+        const page = this.doc.pages[i];
+        const c = this.viewCentre(i);
+        const w = Math.min(page.width * 0.8, 360), h = 110;
+        const inside = (v: number, size: number, room: number) => Math.max(0, Math.min(room - size, v - size / 2));
+        const r = placeTex(page, edit.value(), { x: inside(c.x, w, page.width), y: inside(c.y, h, page.height), w, h });
+        if (!r.id) return this.setStatus("That LaTeX can't go on a page: it may not be empty or contain $");
+        write("", replacePage(this.doc, i, r.page));
+        // With the lasso, so it can be dragged into place at once.
+        this.setPrefs({ tool: "lasso" });
+        this.toolbar.refresh();
+        this.setSelection({ page: i, ids: [r.id] });
+      }, "Takes it out of the note's text and puts it on this page, where the lasso moves and resizes it.");
+    edit.button("check", "Save", () => write(edit.value() && toMarkdown(edit.value(), kind)), undefined, "iw-primary");
+  }
+
+  /** Change the LaTeX of maths that sits on a page. */
+  private editMath(at: number, id: string) {
+    const item = this.doc.pages[at]?.items?.find((i) => i.id === id);
+    if (!item || this.readOnly) return;
+    const edit = this.textEditor(this.openDialog("Edit maths"), mathTex(item), "math", "LaTeX (editable)");
+    edit.button("check", "Save", () => {
+      const page = this.doc.pages[at];
+      if (!page?.items?.some((i) => i.id === id)) return this.closeDialog();
+      const tex = edit.value();
+      if (!validTex(oneLine(tex))) return this.setStatus("That LaTeX can't go on a page: it may not be empty or contain $");
+      this.closeDialog();
+      this.commit(replacePage(this.doc, at, retypeset(page, id, tex)));
+    }, undefined, "iw-primary");
+  }
+
+  private showResult(out: HTMLElement, text: string, kind: RecognizeKind, sel: Selection) {
+    const { value, button } = this.textEditor(out, text, kind, "Recognised text (editable)");
     if (kind === "math") {
       // Swap the handwriting for typeset maths in the same place, as one undo step.
-      iconButton(row, this.toolbar.tips, "text", "Place on page", () => this.placeMath(sel, area.value), {
-        text: "Place on page",
-        desc: "Replaces the handwriting with typeset maths. Undo brings the ink back.",
-        cls: "iw-primary",
-      });
+      button("text", "Place on page", () => this.placeMath(sel, value()), "Replaces the handwriting with typeset maths. Undo brings the ink back.", "iw-primary");
     }
-    if (this.opts.insertText) {
-      const insert = this.opts.insertText;
-      iconButton(row, this.toolbar.tips, "text", "Insert into note", () => {
-        insert(toMarkdown(area.value.trim(), kind));
+    if (this.opts.onNote) {
+      button("text", "Insert into note", () => {
         this.closeDialog();
-        this.setStatus("Added to the note");
-      }, { text: "Insert into note", desc: "Adds it to the note's Markdown, where search and the graph see it.", cls: "iw-primary" });
+        this.addToNote(toMarkdown(value(), kind));
+      }, "Adds it to the note's Markdown above the page, where search and the graph see it. Tap it there to edit, or Undo to take it out.", "iw-primary");
     }
-    iconButton(row, this.toolbar.tips, "copy", "Copy", () => {
-      void navigator.clipboard?.writeText(toMarkdown(area.value.trim(), kind)).catch(() => undefined);
+    button("copy", "Copy", () => {
+      void navigator.clipboard?.writeText(toMarkdown(value(), kind)).catch(() => undefined);
       this.setStatus("Copied");
-    }, { text: "Copy" });
+    });
   }
 
   /** Replace the selected ink with typeset maths where it was written. */
@@ -1438,6 +1531,8 @@ export class InkCanvas implements ToolHost {
     // Links, recognition and styles are about ink: a pictures-only selection skips them.
     const chosen = new Set(sel.ids);
     const ink = this.doc.pages[sel.page].strokes.some((s) => chosen.has(s.id));
+    const only = sel.ids.length === 1 ? this.doc.pages[sel.page].items?.find((i) => i.id === sel.ids[0]) : undefined;
+    if (only && isMath(only)) add("pencil", "Edit maths", () => this.editMath(sel.page, only.id), "Change its LaTeX.", "Edit");
     for (const r of this.regionsInSelection()) {
       if (r.target && this.opts.openLink) {
         const target = r.target;

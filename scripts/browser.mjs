@@ -740,6 +740,94 @@ try {
     await context.close();
   });
 
+  await step("note text: an equation inserted into the note is undone, edited, deleted and moved to the page; maths on a page can be edited", async () => {
+    for (const look of [{ width: 1280, height: 800, query: "?reset" }, { width: 390, height: 800, query: "?reset&theme=dark" }]) {
+      const { page, cdp, context } = await open({ width: look.width, height: look.height }, look.query);
+      const P = pen(cdp);
+      const tools = page.getByRole("toolbar", { name: "Ink tools" });
+      const note = () => state(page, () => window.inkweave.note());
+      const blocks = page.locator(".iw-note-block");
+      const card = page.locator(".iw-dialog");
+      const press = (name) => card.getByRole("button", { name, exact: true }).click();
+      const undo = () => page.evaluate(() => window.inkweave.canvas.undo());
+      await page.evaluate(() => {
+        // The reading itself needs a paid key: answer as the provider would.
+        window.inkweave.canvas.opts.recognize = async () => ({ text: "\\frac{dy}{dx} = 2x", by: "test" });
+        window.inkweave.canvas.setPrefs({ tool: "pen" });
+      });
+      const [x, y] = [look.width / 2, 420];
+      const start = await strokes(page);
+      await P.stroke(line(x - 40, y, x + 40, y));
+      await P.stroke(line(x - 40, y + 20, x + 40, y + 20));
+      const insert = async () => {
+        await page.evaluate(() => {
+          const c = window.inkweave.canvas;
+          const ids = c.doc.pages[0].strokes.slice(-2).map((s) => s.id);
+          c.setPrefs({ tool: "lasso" });
+          c.setSelection({ page: 0, ids });
+        });
+        await page.getByRole("button", { name: "Convert to LaTeX", exact: true }).click();
+        await press("Insert into note");
+      };
+      const maths = "$$\n\\frac{dy}{dx} = 2x\n$$";
+      // What the user hit: undo skipped the equation and took back the ink instead.
+      await insert();
+      assert.equal(await note(), maths);
+      await tools.getByRole("button", { name: "Undo", exact: true }).click();
+      assert.equal(await note(), "", "undo takes the equation out of the note");
+      assert.equal(await page.locator(".iw-note").isVisible(), false);
+      assert.equal(await strokes(page), start + 2, "and leaves the handwriting");
+      await page.evaluate(() => window.inkweave.canvas.redo());
+      assert.equal(await note(), maths, "redo puts it back");
+      await insert();
+      assert.equal(await blocks.count(), 2, "each equation is its own piece");
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${shots}/note-text-${look.width}.png` });
+      // Tap the first one: change it.
+      await blocks.first().locator(".iw-note-md").click();
+      const area = card.getByLabel("Note text (editable)");
+      assert.equal(await area.inputValue(), "\\frac{dy}{dx} = 2x", "maths is edited without its $$");
+      await area.fill("\\frac{dy}{dx} = 3x^2");
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${shots}/note-edit-${look.width}.png` });
+      const box = await card.boundingBox();
+      for (const b of await card.getByRole("button").all()) {
+        const r = await b.boundingBox();
+        assert.ok(r.x >= box.x - 1 && r.x + r.width <= box.x + box.width + 1, `a button leaves the card at ${look.width} px`);
+      }
+      await press("Save");
+      assert.equal(await note(), `$$\n\\frac{dy}{dx} = 3x^2\n$$\n\n${maths}`, "only that one changed");
+      // Its pencil does the same: delete the other.
+      await blocks.nth(1).getByRole("button", { name: "Edit note text", exact: true }).click();
+      await press("Delete");
+      assert.equal(await note(), "$$\n\\frac{dy}{dx} = 3x^2\n$$");
+      await undo();
+      assert.equal(await blocks.count(), 2, "a deletion is undone too");
+      await page.evaluate(() => window.inkweave.canvas.redo());
+      // Move it to the page: one step, both ways.
+      await blocks.first().locator(".iw-note-md").click();
+      await press("Move to page");
+      const items = () => state(page, () => (window.inkweave.canvas.doc.pages[0].items ?? []).map((i) => i.src));
+      assert.equal(await note(), "");
+      assert.deepEqual(await items(), ["$\\frac{dy}{dx} = 3x^2"]);
+      await undo();
+      assert.deepEqual([await note(), await items()], ["$$\n\\frac{dy}{dx} = 3x^2\n$$", []], "one undo brings it back whole");
+      await page.evaluate(() => window.inkweave.canvas.redo());
+      // Maths on the page can be edited where it stands.
+      await page.evaluate(() => {
+        const c = window.inkweave.canvas;
+        c.setSelection({ page: 0, ids: [c.doc.pages[0].items[0].id] });
+      });
+      await page.getByRole("button", { name: "Edit maths", exact: true }).click();
+      await card.getByLabel("LaTeX (editable)").fill("y = x^3");
+      await press("Save");
+      assert.deepEqual(await items(), ["$y = x^3"]);
+      await undo();
+      assert.deepEqual(await items(), ["$\\frac{dy}{dx} = 3x^2"]);
+      await context.close();
+    }
+  });
+
   await step("textbook: the highlighter snaps to printed words and offers a quote; a lasso tap follows a PDF link; contents open chapters", async () => {
     const { page, cdp, context } = await open({ width: 1280, height: 800 });
     const P = pen(cdp);
@@ -776,7 +864,7 @@ try {
     assert.match(await offer.textContent(), /derivative/);
     await page.screenshot({ path: `${shots}/textbook-highlight.png` });
     await offer.click();
-    const quoted = await state(page, () => window.inkweave.inserted[0]);
+    const quoted = await state(page, () => window.inkweave.note());
     assert.match(quoted, /^> derivative of x.*\n> — \[\[demo\/worksheet\.pdf#page=1\|worksheet, p\. 1\]\]$/);
     // "Go to page 2" is a link at y 376..406.
     await btn(page, "Lasso").click();

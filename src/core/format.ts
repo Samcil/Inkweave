@@ -429,7 +429,20 @@ export function appendToHead(head: string, markdown: string): string {
   return `${base}${sep}${body}\n\n`;
 }
 
+const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/;
+
 /** The user's text without its frontmatter, for showing above the pages. */
 export function headBody(head: string): string {
-  return head.replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, "").trim();
+  return head.replace(FRONTMATTER, "").trim();
+}
+
+/** The head with the user's text changed: its frontmatter, and the space round the text, stay as they were. */
+export function withBody(head: string, body: string): string {
+  const old = headBody(head),
+    text = body.trim();
+  if (text === old) return head;
+  const matter = FRONTMATTER.exec(head)?.[0] ?? "";
+  if (!old || !text) return appendToHead(matter, text);
+  const at = head.indexOf(old, matter.length);
+  return head.slice(0, at) + text + head.slice(at + old.length);
 }

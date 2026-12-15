@@ -1669,6 +1669,7 @@
 }
 .iw-dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
 }
@@ -1698,6 +1699,52 @@
   color: var(--iw-muted);
   font-size: 12px;
   padding: 4px 0;
+}
+.iw-note-hint {
+  margin-left: 6px;
+  opacity: 0.75;
+}
+.iw-note-details:not([open]) .iw-note-hint {
+  display: none;
+}
+.iw-note-block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.iw-note-block:hover {
+  background: var(--iw-hover);
+}
+.iw-note-block + .iw-note-block {
+  margin-top: 2px;
+}
+.iw-note-md {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+.iw-note-md > :first-child {
+  margin-top: 4px;
+}
+.iw-note-md > :last-child {
+  margin-bottom: 4px;
+}
+.iw-note-block > .iw-btn {
+  flex: 0 0 auto;
+  color: var(--iw-muted);
+}
+.iw-note-block.is-new {
+  animation: iw-note-new 1.6s ease-out;
+}
+@keyframes iw-note-new {
+  from { background: color-mix(in srgb, var(--iw-accent) 35%, transparent); }
+  to { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iw-note-block.is-new { animation: none; }
 }
 
 .iw-banner {

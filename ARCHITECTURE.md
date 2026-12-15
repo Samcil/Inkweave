@@ -26,11 +26,13 @@ src/core/    No DOM: types, codec, file format, page operations, history, spatia
 | core/notebook | Pure page edits. Same object returned on a no-op. Regions follow erase fragments. Selection ids may name strokes or pictures |
 | core/edit | 0.6 edits: erase all, rotate, restyle, clipboard, page duplicate/move, straighten, highlighter fit, place picture, import PDF |
 | core/recognize | Prompt and clean-up for handwriting → text or LaTeX. No network |
-| core/history | Snapshot undo (shared structure, so cheap) |
+| core/history | Snapshot undo (shared structure, so cheap). A snapshot is the pages and the note's text together |
+| core/note-text | The note's Markdown as pieces (positions in the text), so editing one leaves every other character alone |
 | core/spatial | Uniform 128-unit grid keyed by ink footprint |
 | core/outline, svg | perfect-freehand outlines shared by canvas and SVG |
 | engine/input | `InputMachine`: pointer events → actions. `bindPointer` is the thin DOM adapter |
 | engine/renderer | Paper, dry, overlay and wet canvases |
+| engine/note-panel | The note's text above the pages: tap a piece to edit it. The canvas owns the text (for undo); the host saves it through `onNote` and pushes file changes in with `setNote` |
 | engine/pen-helper | Connects to the optional pen helper on the tablet (`scripts/pen-helper.sh`), which sees a button-held stroke to its end when Android hides it from the page. `core/pen-stream` parses and rotates its reports |
 | engine/tools | `Tool` interface. Pen/highlighter (hold to snap, straighten, fit to text), eraser, lasso (move, resize, rotate), laser |
 | engine/toolbar, ui, pages | Samsung-style tool panels, tips, docking; page thumbnails |
