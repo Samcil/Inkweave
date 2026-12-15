@@ -8,7 +8,7 @@ import { HAND_PENS, PAPERS } from "../core/types";
 import * as tools from "./tools";
 import type { Vault } from "./vault";
 
-export const VERSION = "0.13.1";
+export const VERSION = "0.13.2";
 
 const json = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value, null, 2) }] });
 

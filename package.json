@@ -1,6 +1,6 @@
 {
   "name": "inkweave",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "description": "Write by hand in Obsidian with a stylus, as a first-class part of your vault.",
   "scripts": {
     "test": "tsx --test tests/v1/*.test.ts",
