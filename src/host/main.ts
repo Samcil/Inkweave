@@ -81,6 +81,7 @@ export default class InkweavePlugin extends Plugin {
       this.app.metadataCache.on("changed", (file, _data, cache) => {
         if (isNotebookFrontmatter(cache.frontmatter)) this.notebooks.add(file.path);
         else this.notebooks.delete(file.path);
+        this.routeLate(file);
       }),
     );
     this.registerEvent(this.app.vault.on("delete", (file) => void this.notebooks.delete(file.path)));
@@ -130,6 +131,22 @@ export default class InkweavePlugin extends Plugin {
   private notebooks = new Set<string>();
 
   /**
+   * Leaves that opened a file before Obsidian had read it. A notebook that has
+   * just arrived (Sync, an agent) can't be told from a plain note yet.
+   */
+  private unread = new WeakMap<WorkspaceLeaf, { state: ViewState; eState?: unknown; file: TFile }>();
+
+  /** Obsidian has read the file now: a notebook still showing as Markdown moves to the ink view. */
+  private routeLate(file: TFile) {
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      const opened = this.unread.get(leaf);
+      if (opened?.file !== file) continue;
+      this.unread.delete(leaf);
+      if (leaf.view instanceof MarkdownView && leaf.view.file === file && this.notebooks.has(file.path)) void leaf.setViewState(opened.state, opened.eState);
+    }
+  }
+
+  /**
    * "A pen was used on this device." Kept in localStorage, not data.json:
    * plugin data syncs, and a phone without a pen should still draw with fingers.
    */
@@ -173,7 +190,10 @@ export default class InkweavePlugin extends Plugin {
       const path = (state.state as { file?: unknown } | undefined)?.file;
       if (active && plugin.settings.autoOpen && state.type === "markdown" && typeof path === "string" && plugin.markdownLeaves.get(this) !== path) {
         const file = plugin.app.vault.getAbstractFileByPath(path);
-        if (file instanceof TFile && plugin.isNotebook(file)) state = { ...state, type: VIEW_TYPE };
+        if (file instanceof TFile) {
+          if (plugin.isNotebook(file)) state = { ...state, type: VIEW_TYPE };
+          else if (!plugin.app.metadataCache.getFileCache(file)) plugin.unread.set(this, { state, eState, file });
+        }
       }
       return original.call(this, state, eState);
     };
