@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
-import { dropDock, floatAt } from "../../src/engine/dock";
+import { clearSlot, dropDock, floatAt } from "../../src/engine/dock";
 import { validatePrefs } from "../../src/engine/prefs";
 
 test("a toolbar dropped near an edge docks there, elsewhere it floats", () => {
@@ -74,4 +74,15 @@ test("a swipe settles on the page the finger was pulling towards, never the othe
   assert.equal(settleIndex(300, -30, w, 3), 1, "a short drag is not a flick without speed");
   assert.equal(settleIndex(300, -30, w, 3, -0.8), 2, "a quick flick turns the page");
   assert.equal(settleIndex(450, 0, w, 3), 2, "halfway rounds to the nearer page");
+});
+
+test("a card goes to the first slot that covers none of the writing, else the one covering least", () => {
+  const area = { w: 1000, h: 800 }, card = { w: 400, h: 200 };
+  const slots = [{ x: 300, y: 72 }, { x: 300, y: 500 }, { x: 0, y: 72 }];
+  assert.deepEqual(clearSlot(area, card, [{ x: 100, y: 600, w: 200, h: 40 }], slots), { x: 300, y: 72 }, "writing low down: the usual slot");
+  assert.deepEqual(clearSlot(area, card, [{ x: 350, y: 100, w: 300, h: 40 }], slots), { x: 300, y: 500 }, "writing under the usual slot: the next clear one");
+  assert.deepEqual(clearSlot(area, card, [{ x: 350, y: 100, w: 300, h: 40 }, { x: 0, y: 450, w: 1000, h: 300 }], slots), { x: 0, y: 72 }, "every listed obstacle counts");
+  assert.deepEqual(clearSlot(area, card, [], [{ x: 700, y: 700 }, { x: 10, y: 10 }]), { x: 10, y: 10 }, "a slot that sticks out of the area is skipped");
+  assert.deepEqual(clearSlot(area, card, [{ x: 0, y: 0, w: 1000, h: 650 }], slots), { x: 300, y: 500 }, "nowhere clear: least covered");
+  assert.deepEqual(clearSlot({ w: 300, h: 150 }, card, [], [{ x: 50, y: 40 }]), { x: 0, y: 0 }, "a card bigger than the area is kept inside it from the top left");
 });

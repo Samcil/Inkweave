@@ -1340,6 +1340,28 @@ try {
     assert.equal(await result.inputValue(), "hello world");
     assert.equal(sent.requests.length, 1, "one line of writing, one request");
     assert.match(await page.locator(".iw-by").textContent(), /Google handwriting/);
+    // The card never covers the writing it read, even writing at the top of the view, where the card sits by default.
+    const cardOverlap = () => page.evaluate(() => {
+      const c = window.inkweave.canvas, r = c.renderer, v = r.view, sel = c.selection, o = r.docLayout.origins[sel.page];
+      const ids = new Set(sel.ids), pts = c.doc.pages[sel.page].strokes.filter((k) => ids.has(k.id)).flatMap((k) => k.points);
+      const st = c.stage.getBoundingClientRect();
+      const ink = { l: st.left + (o.x + Math.min(...pts.map((p) => p.x))) * v.scale + v.x, r: st.left + (o.x + Math.max(...pts.map((p) => p.x))) * v.scale + v.x,
+        t: st.top + (o.y + Math.min(...pts.map((p) => p.y))) * v.scale + v.y, b: st.top + (o.y + Math.max(...pts.map((p) => p.y))) * v.scale + v.y };
+      const d = document.querySelector(".iw-dialog").getBoundingClientRect();
+      const w = Math.min(ink.r, d.right) - Math.max(ink.l, d.left), h = Math.min(ink.b, d.bottom) - Math.max(ink.t, d.top);
+      return { overlap: w > 0 && h > 0 ? Math.round(w * h) : 0, ink, card: { l: d.left, r: d.right, t: d.top, b: d.bottom } };
+    });
+    assert.equal((await cardOverlap()).overlap, 0, `the card is clear of the writing: ${JSON.stringify(await cardOverlap())}`);
+    await page.getByRole("dialog", { name: "Handwriting to text" }).getByRole("button", { name: "Close", exact: true }).click();
+    await page.evaluate(() => {
+      const c = window.inkweave.canvas, v = c.renderer.view, sel = c.selection, o = c.renderer.docLayout.origins[sel.page];
+      const ids = new Set(sel.ids), top = Math.min(...c.doc.pages[sel.page].strokes.filter((k) => ids.has(k.id)).flatMap((k) => k.points.map((p) => p.y)));
+      c.setView({ ...v, y: 90 - (o.y + top) * v.scale });
+    });
+    await page.locator(".iw-selbar").getByRole("button", { name: "Convert to text", exact: true }).click();
+    await result.waitFor();
+    const high = await cardOverlap();
+    assert.equal(high.overlap, 0, `writing at the top of the view: the card moves clear of it: ${JSON.stringify(high)}`);
     // A two-stroke arrow (shaft, then the pointy head) becomes one clean arrow with Auto-fix on.
     await page.keyboard.press("Escape");
     await btn(page, "Pen").click();

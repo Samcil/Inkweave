@@ -19,6 +19,29 @@ export function dropDock(x: number, y: number, w: number, h: number, margin = DO
 }
 const order = (k: string) => ["top", "bottom", "left", "right"].indexOf(k);
 
+type Size = { w: number; h: number };
+type Spot = { x: number; y: number };
+type Rect = Spot & Size;
+
+/**
+ * Where a card (the recognition result) goes in an area: the first of `slots`
+ * (top-left corners, in order of preference) that lies inside the area and
+ * covers none of `avoid` (the writing it read, its handles and bar). If none
+ * is clear, the slot covering least, moved inside the area.
+ */
+export function clearSlot(area: Size, card: Size, avoid: readonly Rect[], slots: readonly Spot[]): Spot {
+  const covered = (p: Spot) => avoid.reduce((sum, r) => {
+    const w = Math.min(p.x + card.w, r.x + r.w) - Math.max(p.x, r.x);
+    const h = Math.min(p.y + card.h, r.y + r.h) - Math.max(p.y, r.y);
+    return sum + (w > 0 && h > 0 ? w * h : 0);
+  }, 0);
+  const fits = (p: Spot) => p.x >= 0 && p.y >= 0 && p.x + card.w <= area.w && p.y + card.h <= area.h;
+  const clear = slots.find((p) => fits(p) && covered(p) === 0);
+  if (clear) return clear;
+  const inside = slots.map((p) => ({ x: Math.max(0, Math.min(p.x, area.w - card.w)), y: Math.max(0, Math.min(p.y, area.h - card.h)) }));
+  return inside.reduce((best, p) => (covered(p) < covered(best) ? p : best), inside[0] ?? { x: 0, y: 0 });
+}
+
 /** A floating bar's top-left as fractions of the area, kept on screen. */
 export function floatAt(x: number, y: number, w: number, h: number, barW: number, barH: number): { x: number; y: number } {
   const fx = Math.max(0, Math.min(w - barW, x)) / Math.max(1, w),

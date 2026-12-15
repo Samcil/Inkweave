@@ -32,6 +32,7 @@ import { PagesPanel } from "./pages";
 import { Pictures, type PictureLoader } from "./pictures";
 import { MathLayer, mathBox, type MathTypesetter } from "./maths";
 import { LASER_FADE_MS, ROTATE_OFFSET, Renderer, paintPage } from "./renderer";
+import { clearSlot } from "./dock";
 import { Toolbar } from "./toolbar";
 import type { GalleryHost, TemplateStore } from "./templates";
 import { openGuide } from "./guide";
@@ -126,6 +127,7 @@ export class InkCanvas implements ToolHost {
   private banner: HTMLDivElement;
   private pullEl: HTMLDivElement;
   private dialog?: HTMLDivElement;
+  private dialogRo?: ResizeObserver;
   private pages: PagesPanel;
   readonly pictures: Pictures;
   private maths: MathLayer;
@@ -1302,12 +1304,55 @@ export class InkCanvas implements ToolHost {
     el(d, "strong", "", head, title);
     iconButton(head, this.toolbar.tips, "x", "Close", () => this.closeDialog());
     this.dialog = box;
+    // Its height changes as the result and the LaTeX preview arrive: place it again each time.
+    if (typeof ResizeObserver !== "undefined") {
+      this.dialogRo = new ResizeObserver(() => this.positionDialog());
+      this.dialogRo.observe(box);
+    }
+    this.positionDialog();
     return box;
   }
 
   private closeDialog() {
+    this.dialogRo?.disconnect();
+    this.dialogRo = undefined;
     this.dialog?.remove();
     this.dialog = undefined;
+  }
+
+  /** Keep the card clear of the writing it reads, its rotate handle and its bar. */
+  private positionDialog() {
+    const box = this.dialog;
+    const sel = this.selection;
+    const page = sel && this.doc.pages[sel.page];
+    const ink = page && selectionBox(page, sel.ids);
+    if (!box || !sel || !ink) return;
+    const area = this.el.getBoundingClientRect();
+    const stage = this.stage.getBoundingClientRect();
+    const o = this.renderer.docLayout.origins[sel.page];
+    const v = this.renderer.view;
+    const dx = stage.left - area.left, dy = stage.top - area.top;
+    const l = dx + (o.x + ink.x) * v.scale + v.x, t = dy + (o.y + ink.y) * v.scale + v.y;
+    const r = l + ink.w * v.scale, b = t + ink.h * v.scale;
+    const avoid = [{ x: l - 8, y: t - ROTATE_OFFSET - 12, w: r - l + 16, h: b - t + ROTATE_OFFSET + 20 }];
+    let below = b + 10;
+    if (!this.selBar.hidden) {
+      const bar = this.selBar.getBoundingClientRect();
+      avoid.push({ x: bar.left - area.left, y: bar.top - area.top, w: bar.width, h: bar.height });
+      below = Math.max(below, bar.bottom - area.top + 10);
+    }
+    const card = { w: box.offsetWidth, h: box.offsetHeight };
+    const mid = (l + r) / 2 - card.w / 2;
+    const at = clearSlot({ w: area.width, h: area.height }, card, avoid, [
+      { x: (area.width - card.w) / 2, y: 72 }, // the usual place, top centre
+      { x: mid, y: below },
+      { x: mid, y: t - ROTATE_OFFSET - 14 - card.h },
+      { x: r + 12, y: 72 },
+      { x: l - 12 - card.w, y: 72 },
+    ]);
+    box.style.left = `${Math.round(at.x)}px`;
+    box.style.top = `${Math.round(at.y)}px`;
+    box.style.transform = "none";
   }
 
   // --- chrome -----------------------------------------------------------------------
