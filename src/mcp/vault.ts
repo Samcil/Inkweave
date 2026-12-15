@@ -305,7 +305,7 @@ export class Vault {
     if (before === after && !files.length) return;
     const was: Change["files"] = [];
     for (const f of files) was.push({ path: f.path, before: await this.side(f) });
-    await writeAtomic(abs, after);
+    await writeAtomic(abs, after, before);
     const key = this.key(abs);
     this.changes.set(key, [...(this.changes.get(key) ?? []), { before, after, files: was }].slice(-UNDO_DEPTH));
   }
@@ -334,7 +334,7 @@ export class Vault {
       if (!last) throw new VaultError(`Nothing to undo in ${rel}: this server has not changed it since it started.`);
       if ((await fs.readFile(abs, "utf8").catch(() => undefined)) !== last.after)
         throw new VaultError(`Refused: ${rel} has changed since, so undoing would lose that. Change it back with the other tools.`);
-      await writeAtomic(abs, last.before);
+      await writeAtomic(abs, last.before, last.after);
       for (const f of last.files) await this.side({ path: f.path, text: f.before });
       list.pop();
       return { remaining: list.length };
@@ -350,11 +350,25 @@ function parse(rel: string, text: string): Parsed {
   }
 }
 
-async function writeAtomic(abs: string, text: string) {
+/** Windows won't replace a file another program has open, as Obsidian does for a moment while it reads a change. */
+const BUSY = new Set(["EPERM", "EACCES", "EBUSY"]);
+const BUSY_WAITS_MS = [20, 50, 100, 200, 400, 800];
+
+/** Replace a file whole. `expected` is what it should still hold: if it changes while we wait for it, refuse. */
+async function writeAtomic(abs: string, text: string, expected?: string) {
   const tmp = path.join(path.dirname(abs), `.${path.basename(abs)}.${randomBytes(4).toString("hex")}.tmp`);
   await fs.writeFile(tmp, text, "utf8");
   try {
-    await fs.rename(tmp, abs);
+    for (let i = 0; ; i++) {
+      try {
+        return await fs.rename(tmp, abs);
+      } catch (e) {
+        if (i === BUSY_WAITS_MS.length || !BUSY.has((e as NodeJS.ErrnoException).code ?? "")) throw e;
+      }
+      await new Promise((r) => setTimeout(r, BUSY_WAITS_MS[i]));
+      if (expected !== undefined && (await fs.readFile(abs, "utf8")) !== expected)
+        throw new VaultError(`${path.basename(abs)} changed while it was being written; try again.`);
+    }
   } catch (e) {
     await fs.rm(tmp, { force: true });
     throw e;

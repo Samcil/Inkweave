@@ -1,8 +1,8 @@
 // The tools that let an agent do what a person does by hand: pick ink, change
 // it, link it, handle pages, pictures and PDFs, and follow the vault's graph.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import * as assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, promises as fsp, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -332,4 +332,31 @@ test("the server tells an agent how to work, and every tool says whether it chan
     assert.ok(t.description && t.description.length > 30, t.name);
     assert.equal(typeof t.annotations?.readOnlyHint, "boolean", t.name);
   }
+});
+
+test("a note another program has open for a moment is written once it is let go, and never over that program's own change", async () => {
+  const { json, refused, doc, text, vault } = await setup();
+  const rename = fsp.rename;
+  const busy = () => Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" });
+  let failures = 3;
+  // Windows refuses to replace a file that is open elsewhere, as Obsidian's is while it reads it.
+  const m = mock.method(fsp, "rename", async (a: string, b: string) => {
+    if (failures-- > 0) throw busy();
+    return rename(a, b);
+  });
+  try {
+    await json("write_handwriting", { path: NOTE, page: 1, text: "hi", x: 100, y: 100 });
+    const strokes = doc().pages[0].strokes.length;
+    assert.ok(strokes > 0);
+    m.mock.mockImplementation(async () => {
+      writeFileSync(join(vault, NOTE), text().replace("My own notes", "My newer notes"));
+      throw busy();
+    });
+    await refused("write_handwriting", { path: NOTE, page: 1, text: "hi", x: 100, y: 300 }, /changed while/);
+    assert.match(text(), /My newer notes/);
+    assert.equal(doc().pages[0].strokes.length, strokes);
+  } finally {
+    m.mock.restore();
+  }
+  assert.deepEqual(readdirSync(join(vault, "Maths")).filter((f) => f.endsWith(".tmp")), [], "no temp files left");
 });
