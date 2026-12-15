@@ -374,6 +374,42 @@ function num(v: number): string {
   return String(Math.round(v * 100) / 100);
 }
 
+/**
+ * Where the hidden page data sits: the `%%` comment after the marker that
+ * holds the page blocks, and the marker above the visible index lines
+ * (`markerLine`). Lines are 0-based and inclusive; `from`/`to` are
+ * character offsets (`to` just past the closing `%%`). Reading view renders
+ * this comment as one empty section and the editor folds it, so both need it
+ * exactly. Undefined when the text is not a notebook or the comment is open.
+ */
+export function dataSpan(text: string): { markerLine: number; startLine: number; endLine: number; from: number; to: number; pages: number } | undefined {
+  const starts: number[] = [];
+  const lines: string[] = [];
+  for (let at = 0; at <= text.length; ) {
+    const nl = text.indexOf("\n", at);
+    const end = nl < 0 ? text.length : nl;
+    starts.push(at);
+    lines.push(text.slice(at, end).replace(/\r$/, ""));
+    if (nl < 0) break;
+    at = nl + 1;
+  }
+  const marker = lines.findIndex((l) => MARKER_TEST.test(l));
+  if (marker < 0) return undefined;
+  const open = lines.findIndex((l, i) => i > marker && l === "%%" && (lines[i + 1]?.startsWith(FENCE_OPEN) || lines[i + 1]?.startsWith(TOC_OPEN)));
+  if (open < 0) return undefined;
+  let fenced = false;
+  for (let i = open + 1; i < lines.length; i++) {
+    // Inside a page or contents block a lone %% is data, not the comment's end.
+    if (lines[i] === "```") fenced = false;
+    else if (lines[i].startsWith("```")) fenced = true;
+    else if (!fenced && lines[i] === "%%") {
+      const pages = lines.slice(open, i).filter((l) => l.startsWith(FENCE_OPEN)).length;
+      return { markerLine: marker, startLine: open, endLine: i, from: starts[open], to: starts[i] + 2, pages };
+    }
+  }
+  return undefined;
+}
+
 /** True when a file's frontmatter marks it as a notebook. */
 export function isNotebookFrontmatter(fm: unknown): boolean {
   return (

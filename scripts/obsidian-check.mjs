@@ -258,6 +258,63 @@ try {
     await page.screenshot({ path: `${shots}/obsidian-embed.png` });
   });
 
+  await step("a notebook embedded in a note, or opened as Markdown, shows its pages and never its stroke data", async () => {
+    // Embedded whole in Reading view: the page is drawn where the hidden data sits.
+    await page.evaluate(async () => {
+      await app.vault.create("Lecture summary.md", "# Lecture summary\n\n![[Calculus practice]]\n");
+      await app.workspace.getLeaf(false).openFile(app.vault.getAbstractFileByPath("Lecture summary.md"), { state: { mode: "preview" } });
+    });
+    const pages = page.locator(".workspace-leaf.mod-active .markdown-reading-view .internal-embed .iw-read-pages canvas");
+    await pages.first().waitFor({ timeout: 8000 });
+    assert.equal(await pages.count(), 1, "one page drawn");
+    const inked = (c) => c.evaluate((el) => {
+      if (!el.width) return 0;
+      const d = el.getContext("2d").getImageData(0, 0, el.width, el.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] < 110 && d[i + 3] > 200) n++;
+      return n;
+    });
+    const dark = await until("the page painted", () => inked(pages.first()));
+    assert.ok(dark > 40, `ink drawn on the page (${dark} dark pixels)`);
+    const shown = await page.locator(".workspace-leaf.mod-active .markdown-reading-view").innerText();
+    assert.ok(!/inkweave-page|^[a-z0-9]{10} [fbh] /m.test(shown), "no stroke data on show");
+    await page.screenshot({ path: `${shots}/obsidian-reading-embed.png` });
+    // A tap on the page opens the notebook.
+    await pages.first().click();
+    await page.waitForFunction(() => app.workspace.getMostRecentLeaf()?.view.getViewType() === "inkweave-notebook");
+    // Opened as Markdown: the data folds into one line, and the editor shows none of it.
+    const before = await fileText("Calculus practice.md");
+    await page.evaluate(() => app.commands.executeCommandById("inkweave:open-as-markdown"));
+    await page.waitForFunction(() => app.workspace.getMostRecentLeaf()?.view.getViewType() === "markdown");
+    const fold = page.locator(".workspace-leaf.mod-active .cm-content .iw-fold");
+    await fold.waitFor({ timeout: 8000 });
+    assert.match(await fold.innerText(), /Handwriting: 1 page/);
+    assert.ok(!(await page.locator(".workspace-leaf.mod-active .cm-content").innerText()).includes("inkweave-page"), "no stroke data in the editor");
+    // The link index above the data reads as a short list: its ink previews (a full-size
+    // image per link) belong to the notebook and Reading views, not to the text.
+    assert.ok((await page.locator(".workspace-leaf.mod-active .cm-content .cm-line.iw-index-line").count()) >= 1, "the link index lines are marked");
+    const previews = await until("the preview embed rendered", () => page.locator(".workspace-leaf.mod-active .cm-content .internal-embed").count());
+    const tall = await page.locator(".workspace-leaf.mod-active .cm-content .internal-embed").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).map((e) => `${e.getAttribute("src")} in .${e.closest(".cm-line")?.className ?? "(no line)"}`));
+    assert.equal(tall.length, 0, `no ink preview takes space in Source mode (${tall.length} of ${previews} shown: ${tall.join("; ")})`);
+    await page.screenshot({ path: `${shots}/obsidian-source-fold.png` });
+    // Its own Reading view draws the page too.
+    await page.evaluate(async () => {
+      const v = app.workspace.getMostRecentLeaf().view;
+      await v.setState({ ...v.getState(), mode: "preview" }, { history: false });
+    });
+    const own = page.locator(".workspace-leaf.mod-active .markdown-reading-view .iw-read-pages canvas");
+    await own.first().waitFor({ timeout: 8000 });
+    assert.ok((await until("own page painted", () => inked(own.first()))) > 40);
+    await page.screenshot({ path: `${shots}/obsidian-reading-notebook.png` });
+    await page.evaluate(async () => {
+      const v = app.workspace.getMostRecentLeaf().view;
+      await v.setState({ ...v.getState(), mode: "source" }, { history: false });
+    });
+    await fold.getByRole("button", { name: "Open as notebook" }).click();
+    await page.waitForFunction(() => app.workspace.getMostRecentLeaf()?.view.getViewType() === "inkweave-notebook");
+    assert.equal(await fileText("Calculus practice.md"), before, "showing it as Markdown changes nothing in the file");
+  });
+
   await step("Open as Markdown shows the text; the notebook reopens intact", async () => {
     await page.evaluate(() => app.workspace.openLinkText("Calculus practice", "", false));
     await page.waitForFunction(() => app.workspace.getMostRecentLeaf()?.view.getViewType() === "inkweave-notebook");
@@ -485,6 +542,22 @@ try {
     const data = await page.evaluate("app.workspace.getMostRecentLeaf().view.getViewData()");
     assert.match(data, /^- math \$\\frac\{dy\}\{dx\} = \\int_0\^x f\(t\)\\,dt\$ \^iw-mthobsidian$/m);
     await page.screenshot({ path: `${shots}/obsidian-maths.png` });
+    // Embedded in another note, the page shows the maths typeset too, not its LaTeX.
+    const path = await page.evaluate(() => app.workspace.getActiveFile().path);
+    await until("the maths line saved", async () => /^- math \$/m.test(await fileText(path)));
+    await page.evaluate(async (path) => {
+      const name = path.replace(/\.md$/, "");
+      await app.vault.create("Maths summary.md", `# Maths summary\n\n![[${name}]]\n`);
+      await app.workspace.getLeaf("tab").openFile(app.vault.getAbstractFileByPath("Maths summary.md"), { state: { mode: "preview" } });
+    }, path);
+    await until("the embedded page typeset its maths", () => page.evaluate(() => !!document.querySelector(".workspace-leaf.mod-active .iw-read-pages .iw-math mjx-container")), 10000);
+    // The index lines above the pages shrink to the links to notes; maths and attachments are on the pages.
+    const reading = await page.locator(".workspace-leaf.mod-active .markdown-reading-view").innerText();
+    assert.ok(!/\battachment\b/.test(reading), "attachment index lines are not shown");
+    assert.ok(await page.locator(".workspace-leaf.mod-active .iw-read-index li:not(.iw-read-hidden)").count() >= 1, "the link to Power rule stays");
+    await page.locator(".workspace-leaf.mod-active .iw-read-page").first().screenshot({ path: `${shots}/obsidian-reading-maths.png` });
+    await page.evaluate(() => app.workspace.getMostRecentLeaf().detach());
+    await page.waitForFunction(() => app.workspace.getMostRecentLeaf()?.view.getViewType() === "inkweave-notebook");
   });
 
   await step("on a tablet, Obsidian's button styles don't leak into Inkweave's (colour dots stay round, page thumbnails don't cover their delete buttons)", async () => {

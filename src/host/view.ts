@@ -363,6 +363,12 @@ export class NotebookView extends TextFileView {
     const s = this.iwPendingState;
     if (!s || !this.canvas || !this.canvas.doc.pages.length) return;
     this.iwPendingState = undefined;
+    // A page tapped in Reading view or an embed.
+    if (typeof s.iwPage === "number") {
+      const page = s.iwPage;
+      window.setTimeout(() => this.canvas?.goToPage(page), 30);
+      return;
+    }
     const id = this.regionFromState(s);
     if (id) window.setTimeout(() => this.canvas?.reveal(id), 30);
   }

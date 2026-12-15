@@ -1,7 +1,8 @@
 /* Inkweave. Colours come from Obsidian theme variables, with fallbacks for
    the standalone harness. The canvas reads the --iw-* values at runtime. */
 
-.iw-editor {
+.iw-editor,
+.iw-read-pages {
   --iw-desk: color-mix(in srgb, var(--background-secondary, #ecebe7) 45%, #86868c);
   --iw-paper: var(--background-primary, #fffffd);
   --iw-pattern: var(--background-modifier-border, rgba(0, 0, 0, 0.16));
@@ -62,7 +63,8 @@
   box-shadow: var(--iw-b-shadow, none);
 }
 
-.theme-dark .iw-editor {
+.theme-dark .iw-editor,
+.theme-dark .iw-read-pages {
   --iw-shadow: rgba(0, 0, 0, 0.55);
   --iw-desk: var(--background-secondary, #1b1b1d);
   --iw-paper: var(--background-primary, #262628);
@@ -2877,4 +2879,107 @@ body.iw-fullscreen .workspace-ribbon {
 }
 .iw-tint-picker {
   margin: 0 0 8px;
+}
+
+/* Reading view, embeds and hover previews: the notebook's pages (src/host/reading.ts). */
+.iw-read-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0.5em 0 1em;
+}
+.iw-read-page {
+  margin: 0;
+  width: 100%;
+  max-width: 720px;
+  text-align: center;
+}
+.iw-read-pages .iw-read-open {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  cursor: pointer;
+}
+.iw-read-pages .iw-read-open:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.iw-read-sheet {
+  position: relative;
+  overflow: hidden;
+}
+.iw-read-page canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.iw-read-page figcaption {
+  margin-top: 4px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.iw-read-hidden {
+  display: none !important;
+}
+/* The notebook's links to notes, as one quiet row above its pages; the excerpt pictures are on the pages. */
+.iw-read-index ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding-inline-start: 0;
+  font-size: var(--font-ui-small);
+}
+.iw-read-index ul::before {
+  content: "Links";
+  color: var(--text-muted);
+}
+.iw-read-index li {
+  list-style: none;
+  margin: 0;
+}
+.iw-read-index li .list-bullet,
+.iw-read-index li .internal-embed {
+  display: none;
+}
+.iw-read-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+
+/* A notebook opened as Markdown: its page data folded into one line (src/host/fold.ts). */
+.iw-fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+  padding: 6px 10px;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-family: var(--font-interface);
+}
+.iw-fold button {
+  font-size: var(--font-ui-small);
+}
+/* The link index above the fold (one line per link, picture and maths item):
+   a short muted list. Each link line also embeds its ink preview, a full-size
+   picture that the notebook and Reading views already show. .mod-cm6 ties
+   Obsidian's own ".markdown-source-view.mod-cm6 .cm-line .internal-embed.image-embed"
+   (1.8), and plugin styles load after the app's, so the tie goes to this rule. */
+.markdown-source-view.mod-cm6 .cm-line.iw-index-line {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.markdown-source-view.mod-cm6 .cm-line.iw-index-line .internal-embed {
+  display: none;
 }

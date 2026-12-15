@@ -1,9 +1,11 @@
 // Obsidian lifecycle: view registration, commands, settings and routing
 // notebook files into the ink view. Everything else lives in core/ and engine/.
-import { Modal, Notice, Plugin, TFile, WorkspaceLeaf, normalizePath, type ViewState } from "obsidian";
+import { MarkdownView, Modal, Notice, Plugin, TFile, WorkspaceLeaf, editorInfoField, normalizePath, type ViewState } from "obsidian";
 import { FRONTMATTER_KEY, FRONTMATTER_VALUE, isNotebookFrontmatter, newNotebookText } from "../core/format";
 import { PenProbe } from "../engine/probe";
 import { DEFAULT_SETTINGS, InkweaveSettingTab, validateSettings, type Settings } from "./settings";
+import { foldPageData } from "./fold";
+import { registerReading } from "./reading";
 import { FULLSCREEN, NotebookView, VIEW_TYPE } from "./view";
 
 /** Quiet time before changed settings are written to data.json. */
@@ -19,6 +21,15 @@ export default class InkweavePlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new NotebookView(leaf, this));
     this.addSettingTab(new InkweaveSettingTab(this.app, this));
     this.routeNotebooks();
+    // Reading view, embeds and hover previews draw the pages; a tap opens the notebook there.
+    registerReading(this, (path, page) => void this.app.workspace.openLinkText(path, "", false, { eState: { iwPage: page } }));
+    // Opened as Markdown, the page data folds into one line with a way back.
+    this.registerEditorExtension(
+      foldPageData((view) => {
+        const info = view.state.field(editorInfoField, false);
+        if (info instanceof MarkdownView && info.file) void this.makeNotebook(info.file, info.leaf);
+      }),
+    );
 
     this.addRibbonIcon("pen-tool", "New Inkweave notebook", () => void this.createNotebook());
     this.addCommand({ id: "new-notebook", name: "New notebook", callback: () => void this.createNotebook() });
