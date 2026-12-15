@@ -78,3 +78,22 @@ in Chrome by the browser check; the tablet locked before a second on-device run.
 6. **Notebook library on Bases** with covers (Notability's library):
    recommendation 13.
 7. **Shape fill** (Notability's Ink Fill: hold inside a closed shape).
+
+## Page sorter and bookmarks (seen on the tablet, 0.13.2)
+
+Samsung's page pane (the icon at the top right of a note):
+
+- A two-column grid of thumbnails, page numbers centred below, the current
+  page outlined in blue, and a "+" tile at the end. Header: "7/7", Select, a
+  bookmark filter, search.
+- **Every thumbnail has a ribbon** at its top-right edge: dark grey when the
+  page has no bookmark, filled blue once it has. A tap toggles it. Inkweave
+  0.13.2 copies the model: an empty grey outline, filled orange.
+- **Every thumbnail has a ⋮ in a grey circle** on its bottom-right corner,
+  over the page. Its menu: Add page, Copy, Cut, Delete, Share, Save as.
+  Inkweave's ⋮ sits under the thumbnail beside the page number, and its menu
+  is Bookmark (or Name and level, Remove bookmark), Move up, Move down,
+  Duplicate, Delete. Samsung moves pages by Cut and paste (or a drag);
+  Inkweave by Move up and down.
+- Not copied yet: the two-column grid, a bookmark filter, "Add page" in the
+  menu (Inkweave adds pages from Insert › New page).

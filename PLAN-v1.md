@@ -206,3 +206,62 @@ The user's report from the tablet: holding the button and touching needed a lift
 - [x] Bookmarks: a tap on the ribbon takes it off at once (optimistic, then confirmed by the contents load; a load started before the tap is ignored). All of the page's own entries go, so older duplicates clear too.
 - [x] ⋮ on every thumbnail: Bookmark / Name and level / Remove bookmark, Move up, Move down, Duplicate, Delete. Opens in place, focus moves in, arrows and Escape work. Unbookmarked pages show no ribbon.
 - [ ] Real S Pen: hold-to-erase on the tablet (the user's hand).
+
+## 0.13.2: erasing stays fast on full pages, a ribbon on every page (2026-12-15)
+
+The user's report: erasing with the side button works but lags; they would like the bookmark ribbon to stay on every page, empty when off and orange when on (Samsung Notes does this: grey ribbon on every thumbnail, filled when bookmarked).
+
+- [x] Erase lag found: `eraseOn` re-copied every fragment cut earlier in the same gesture at each step, so cached outlines were rebuilt, the spatial index re-synced and the dirty box grew with the scrub (quadratic). Only this step's fragments are snapped now (unit test: earlier fragments keep their identity). Measured: desktop Chrome at 4× CPU, 1,500 strokes: redraw per step 24 → 2.3 ms p50, 30 → 60 fps; 4,000 strokes: 58 → 5 ms. Tablet, 1,500 strokes, virtual pen with the button held: 2.9 / 6.7 / 14.7 → 0.4 / 0.6 / 1.3 ms (p50 / p90 / max), no frames over 34 ms; the button path now costs the same as the Eraser tool.
+- [x] The text catch holds at most 400,000 characters, and the browser check fails if the layer is not its host's size (a missing stylesheet once grew it until Chrome crashed).
+- [x] Ribbon on every thumbnail: empty grey outline, orange when bookmarked; a tap toggles it. The ⋮ menu keeps Bookmark / Name and level / Remove bookmark.
+- [ ] Not fixable from a page: Chromium starts the button's selection only if the button is held when the nib touches, and only after the touch slop (~50 ms). A press after touching draws normally (Samsung Notes reads the button at any time).
+- [ ] Real S Pen on the tablet (the user's hand): hold-to-erase on a full page.
+
+### Same day, later: letting go of the button mid-stroke; tidy-up
+
+The user: erasing stops when the button is let go mid-stroke; it should last until the pen lifts.
+
+- [x] Measured with the virtual pen (`release: i` in pen-inject): after the release the page hears nothing until the lift (no pointer, touch or mouse events; the text catch's selection stops), then one context menu at a fixed spot. A stroke held with the button but paused looks the same. So the rest of the stroke cannot be followed from a web page; Samsung Notes reads the pen natively.
+- [x] Tap mode checked on the tablet: a button tap on the page switches to the eraser, a normal stroke then erases to the lift, a second tap brings the pen back.
+- [x] `npm run tablet -- side` now merges the pen's kernel events (button, nib, range) into the timeline, so a real-pen run shows exactly when the button was let go.
+- [x] The user's real S Pen: `npm run tablet -- side`, step 4 (`dist/tablet-side-1797340474125.json`). The pen's kernel reported "button let go" and "nib lifts" in the same millisecond (19251 ms), then one menu: the page never had a moment with the nib down and the button up, so nothing shows erasing can continue. Tap mode stays the way to erase without holding.
+- [x] No modes (user, same day): the side button holds *and* taps. Tap the page with the button held (or a quick air press, on pens that report it) to pick up the eraser, tap again to put it down; the touch is taken back so nothing under it is erased; holding and scrubbing still erases and gives the tool back at the lift. Settings: On / Off. Checked in unit tests, the browser (catch selection), and on the tablet with the virtual pen (tap on a line: eraser, 1 stroke; plain stroke: cut; tap: pen; button scrub: cut, pen stays).
+- [x] Pages panel resizes by its right edge (mouse, pen, finger, arrow keys; double tap resets), kept per device. Thumbnails flow into a grid (2 to a row from about 280 px, 3 on the tablet at 380 px), and an open menu or bookmark editor spans the row, so Chapter / Section / Subsection fit on one line.
+- [ ] Note: the tablet's Obsidian runs its light theme under Samsung's "Dark mode for apps", which darkens the page canvas but not the thumbnails. Choosing Obsidian's dark theme would make them match (the user's call).
+- [x] Pages panel › ⋮ › Name and level: "Subsection" ran past the thumbnail column (390 px: 154–237 px in a 12–187 px editor) and the list scrolled sideways by 46 px, so a selected name's highlight ran past the edge. The levels now wrap onto a second line, and use the panel's colours (light theme had white labels on a white panel). The browser check measures every control with tablet styles on, desktop light and phone dark; checked on the tablet too.
+- [x] Removed the settings migrations (`highlightStraight`, side button `eraser`/`both`): the only install is already on the new keys. File-format readers stay.
+- [x] Cleaned `dist/` (old zips, 12 tablet backups, shots, recordings): 25 MB to 3 MB. The real S Pen recording moved to `docs/`.
+- [x] Versions stay at 0.13.2 from now on (the user is the only user).
+
+### Same day, later: the tablet tutorial
+
+The user: a tutorial of every workflow, recorded on their tablet, with LaTeX from handwriting; later, "your text keep overlapping".
+
+- [x] `scripts/tutorial.mjs` records nine scenes on the tablet (write, erase, shapes, highlight, lasso, text, latex, pages, views) into `dist/tutorial/`; copies and the player page are in `docs/tutorial/`, also published as a claude.ai artifact. Each scene uses a temp notebook, puts the prefs back, and stops if Obsidian loses focus.
+- [x] Lift menus on the tablet come as `pointerType: "mouse"` aimed at `.iw-editor`, and a tap's menu can come before its selection: `catchOpen` stayed set and swallowed the next button tap, and the tap's trailing catch stroke erased. Fixed with `lifted()` and `tapTail` (two failing tests first).
+- [x] Overlapping handwriting: `scripts/handwrite.mjs` advanced each Hershey glyph by `o`, half its width (`src/core/compose.ts` already used `2o`). Every scripted word on the tablet had its letters on top of each other.
+- [x] The recognition card sat at the top centre and covered writing under it. It now takes the first clear slot (top centre, below the selection bar, above the rotate handle, right, left): `clearSlot` in `dock.ts`, unit-tested, and a browser check that the card is clear of the writing, also with the writing at the top of the view.
+- [x] Tutorial fixes: lasso with a rounded rectangle (an ellipse missed a square root's bar in the corner, so To LaTeX read the formula without it), Done before lassoing again (the loop caught the rotate handle), the duplicate dragged clear, the shape sheet beside the graph so its labels are legible.
+- [ ] A virtual button tap is often lost on Android, and then every later one until a plain contact. The script works round it; the real S Pen still needs a check (tap right after a hold-scrub).
+
+### Same day, later: erasing on after letting go of the button
+
+The user: hold the button, scrub, let go while scrubbing: erasing should last until the lift, neatly, with no extra buttons.
+
+- [x] Research: Samsung Notes is a native app and reads the button from `MotionEvent` per stroke. In Obsidian's WebView, Chromium's `StylusTextSelector` takes any touch that starts with the button held (decided at touch-down, browser side, no page opt-out) and stops reporting once the button is let go, until the lift: Chromium bug 40241490, open since 2022.
+- [x] `stylus_buttons_enabled=0` tested on the tablet with the user's go-ahead: the stroke then reaches the page but with no button information and no key event, so hold-to-erase would stop working. Reverted. (A first reading that blamed a 36 ms `pointercancel` on it was Samsung's bottom-edge gesture zone; the test stroke ran through it.)
+- [x] Carry on erasing (`input.ts` `BLIND_MS`/`RESUME_MS`): a button-held scrub that went still before its lift keeps the eraser for a touch within 0.8 s of the lift, and each erasing touch keeps it for the next; a scrub held to the lift gives the pen back at once. Unit tests first (red, then green).
+- [x] Pressing the button again mid-stroke: the catch joined the old and new selections with a straight erase line across the blind gap. Now a new stroke (`button-drag.ts` watches the anchor). Browser check red (the line was cut), then green.
+- [x] Tablet, virtual pen (`press: j` added to pen-inject): lift menu 19 ms after the last step when held; blind stretch kept; re-touch 250 ms after the lift erased; after a pause the pen wrote; re-press kept the line in the gap and cut the one after.
+- [ ] Real S Pen: let go mid-scrub, lift, touch again at once.
+
+### Same day, later: the vault tour for the public docs
+
+The user: show Inkweave with the rest of Obsidian (graph, tags, Tasks, Calendar, Excalidraw, Dataview/Bases, rendered equations, PDF annotation, maths/science/medicine), what Notability and Samsung Notes users would find, then Templates and Copilot (agents driving the graph through Inkweave). Recorded both on the desktop (throwaway vault) and the tablet ("Tutorial demo" folder in the test vault only).
+
+- [x] Demo vault in `docs/demo-vault/`: typed notes on maths, science and medicine, a 7-page lecture notebook built from code (`scripts/demo-notebook.mjs`, 14 linked regions with previews), a 3-page handout PDF, an Excalidraw diagram, flashcards, Tasks, Bases and Dataview notes, a daily-note template (`Templates/Lecture day.md`, checked: the Daily notes command fills it). Plugins pinned with sha256 (`plugins.lock.json`).
+- [x] Source mode showed a full-size preview per link in the notebook's index (Obsidian's own embed rule). The index lines are marked and their embeds hidden; Obsidian check red, then green.
+- [x] `scripts/docs-tour.mjs`: eight desktop scenes on Obsidian 1.15.1, 0 console errors; `tutorial.mjs annotate` on the tablet (insert the handout, write, highlight, margin note, link to ECG basics). The tablet was left as found (prefs, side button, recognition, "QA tablet.md").
+- [x] `docs/tour/index.html`: player, equations, workflows by subject, Templates (core, Templater 2.27.0, Inkweave papers), agents (Copilot 4.1.2 + Inkweave's MCP server via `claude mcp add` or a Copilot custom connector), a Notability/Samsung Notes table, a privacy note for clinical work. Browser check at 1280 and 390 px, light and dark: all 9 videos and posters load, no sideways overflow, 0 console errors. Published as a private artifact.
+- [ ] MCP: an agent cannot yet link an ink region to a note (lasso › Link to note); a `link_ink` tool would let it wire handwriting into the graph itself.
+- [ ] The graph video starts on an empty tab for a moment before the graph opens.
