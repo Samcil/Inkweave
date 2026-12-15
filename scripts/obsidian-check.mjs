@@ -742,6 +742,40 @@ try {
     await page.screenshot({ path: `${shots}/obsidian-light.png` });
   });
 
+  await step("a notebook Obsidian indexes before its tab has finished opening still ends in the ink view", async () => {
+    // A tablet is slow enough for this; here the Markdown view is made slow,
+    // before it knows its file and then while it loads it.
+    for (const method of ["setState", "onLoadFile"]) {
+      await page.evaluate(async (method) => {
+        const md = await app.vault.create(`Slow plain ${method}.md`, "Plain\n");
+        const leaf = app.workspace.getLeaf("tab");
+        await leaf.openFile(md);
+        const proto = Object.getPrototypeOf(leaf.view);
+        const own = Object.hasOwn(proto, method);
+        const original = proto[method];
+        const path = `Slow notebook ${method}.md`;
+        let indexed = false;
+        const ref = app.metadataCache.on("changed", (f) => void (indexed ||= f.path === path));
+        proto[method] = async function (...args) {
+          for (let i = 0; i < 100 && !indexed; i++) await new Promise((r) => setTimeout(r, 50));
+          await new Promise((r) => setTimeout(r, 100));
+          return original.apply(this, args);
+        };
+        try {
+          const file = await app.vault.create(path, "---\ninkweave: notebook\n---\n");
+          await app.workspace.getLeaf("tab").openFile(file);
+          if (!indexed) throw new Error("the file was never indexed");
+        } finally {
+          if (own) proto[method] = original;
+          else delete proto[method];
+          app.metadataCache.offref(ref);
+        }
+      }, method);
+      await until(`the ink view (slow ${method})`, async () => (await activeType()) === "inkweave-notebook", 4000);
+      await page.evaluate(() => app.workspace.getMostRecentLeaf().detach());
+    }
+  });
+
   await step("an agent works on a notebook that is open: ink, a link, a picture and a PDF page all show, and the graph sees them", async () => {
     const agent = new Client({ name: "obsidian-check", version: "1" });
     await agent.connect(new StdioClientTransport({ command: process.execPath, args: ["dist/inkweave-mcp.mjs", vault], stderr: "ignore" }));

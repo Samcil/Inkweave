@@ -137,15 +137,20 @@ export default class InkweavePlugin extends Plugin {
    * Leaves that opened a file before Obsidian had read it. A notebook that has
    * just arrived (Sync, an agent) can't be told from a plain note yet.
    */
-  private unread = new WeakMap<WorkspaceLeaf, { state: ViewState; eState?: unknown; file: TFile }>();
+  private unread = new WeakMap<WorkspaceLeaf, { state: ViewState; eState?: unknown; file: TFile; open: boolean }>();
 
-  /** Obsidian has read the file now: a notebook still showing as Markdown moves to the ink view. */
+  /**
+   * A notebook still showing as Markdown moves to the ink view, once Obsidian
+   * has read the file and finished opening the leaf. Either can come first,
+   * and a leaf that is still opening ignores being moved.
+   */
   private routeLate(file: TFile) {
     for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
       const opened = this.unread.get(leaf);
-      if (opened?.file !== file) continue;
+      if (opened?.file !== file || !opened.open || !(leaf.view instanceof MarkdownView) || leaf.view.file !== file) continue;
+      if (!this.app.metadataCache.getFileCache(file)) continue;
       this.unread.delete(leaf);
-      if (leaf.view instanceof MarkdownView && leaf.view.file === file && this.notebooks.has(file.path)) void leaf.setViewState(opened.state, opened.eState);
+      if (this.isNotebook(file)) void leaf.setViewState(opened.state, opened.eState);
     }
   }
 
@@ -190,12 +195,20 @@ export default class InkweavePlugin extends Plugin {
     const original = proto.setViewState;
     let active = true;
     const wrapper = function (this: WorkspaceLeaf, state: ViewState, eState?: unknown) {
+      plugin.unread.delete(this);
       const path = (state.state as { file?: unknown } | undefined)?.file;
       if (active && plugin.settings.autoOpen && state.type === "markdown" && typeof path === "string" && plugin.markdownLeaves.get(this) !== path) {
         const file = plugin.app.vault.getAbstractFileByPath(path);
         if (file instanceof TFile) {
           if (plugin.isNotebook(file)) state = { ...state, type: VIEW_TYPE };
-          else if (!plugin.app.metadataCache.getFileCache(file)) plugin.unread.set(this, { state, eState, file });
+          else if (!plugin.app.metadataCache.getFileCache(file)) {
+            const opening = { state, eState, file, open: false };
+            plugin.unread.set(this, opening);
+            return original.call(this, state, eState).then(() => {
+              opening.open = true;
+              plugin.routeLate(file);
+            });
+          }
         }
       }
       return original.call(this, state, eState);
