@@ -274,7 +274,7 @@ The user: fix the commit email and any other issue found, finish the S Pen erase
 - [x] MCP server: 31 tools (were 10), `--read-only`, instructions to the agent, undo. `docs/mcp.md` lists them and what is left out on purpose (rename and delete, PDF print). `find_ink` groups strokes by a local writing height: letter gaps reach 0.6 of it, word gaps start at 0.95 (measured on the lecture notebook).
 - [x] Bug found by the new Obsidian step: a notebook opened before Obsidian had indexed it (Sync, an agent) stayed as Markdown. `routeLate` in `host/main.ts`.
 - [x] `pen-inject.mjs` refuses points off the screen or in its bottom 50 px: a stroke clamped to the edge switched the tablet to another app.
-- [x] The tutorial and tour live on GitHub Pages (`scripts/site.mjs`, branch `gh-pages`); only the landing page, tutorial and tour are published.
+- [x] The tutorial and tour live on GitHub Pages (`scripts/site.mjs`); only the landing page, tutorial and tour are published. Since the same night they are published from `main` by `.github/workflows/site.yml`, and the `gh-pages` branch is gone.
 - [x] `main` (0.5.0) joined into `v1`, keeping `v1`'s files. 0.5.0's offline recogniser for printed letters is not carried over; it stays in the history (`a9cdbdb`).
 - [ ] Real S Pen: let go mid-scrub, lift, touch again at once.
 
