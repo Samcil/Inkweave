@@ -83,6 +83,7 @@ export class NotebookView extends TextFileView {
       input: s.input,
       penSeen: this.plugin.penSeen,
       onPenSeen: () => this.plugin.rememberPen(),
+      penHelper: this.plugin.penHelper,
       onPrefs: (prefs, input) => this.plugin.updateSettings({ prefs, input }),
       onChange: () => {
         this.canvas?.setStatus("Saving…");

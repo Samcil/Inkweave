@@ -31,6 +31,7 @@ src/core/    No DOM: types, codec, file format, page operations, history, spatia
 | core/outline, svg | perfect-freehand outlines shared by canvas and SVG |
 | engine/input | `InputMachine`: pointer events → actions. `bindPointer` is the thin DOM adapter |
 | engine/renderer | Paper, dry, overlay and wet canvases |
+| engine/pen-helper | Connects to the optional pen helper on the tablet (`scripts/pen-helper.sh`), which sees a button-held stroke to its end when Android hides it from the page. `core/pen-stream` parses and rotates its reports |
 | engine/tools | `Tool` interface. Pen/highlighter (hold to snap, straighten, fit to text), eraser, lasso (move, resize, rotate), laser |
 | engine/toolbar, ui, pages | Samsung-style tool panels, tips, docking; page thumbnails |
 | engine/pictures | Picture cache: the host loads, the renderer only draws what is ready |

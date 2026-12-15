@@ -33,6 +33,7 @@ import { Pictures, type PictureLoader } from "./pictures";
 import { MathLayer, mathBox, type MathTypesetter } from "./maths";
 import { LASER_FADE_MS, ROTATE_OFFSET, Renderer, paintPage } from "./renderer";
 import { clearSlot } from "./dock";
+import type { PenHelper } from "./pen-helper";
 import { Toolbar } from "./toolbar";
 import type { GalleryHost, TemplateStore } from "./templates";
 import { openGuide } from "./guide";
@@ -98,6 +99,8 @@ export type InkCanvasOptions = {
   templates?: TemplateStore;
   /** Hide the host's chrome around the notebook (Samsung Notes' full screen). */
   fullscreen?: { active(): boolean; toggle(): void };
+  /** The tablet's pen helper, which sees button-held strokes to their end. */
+  penHelper?: PenHelper;
 };
 
 export type Imported =
@@ -230,6 +233,7 @@ export class InkCanvas implements ToolHost {
       canRedo: () => this.history.canRedo,
       gallery: this.galleryHost(),
       fullscreen: opts.fullscreen,
+      penHelper: () => opts.penHelper?.state() ?? "none",
       reading: {
         active: () => this.machine.reading,
         toggle: () => {
@@ -292,7 +296,7 @@ export class InkCanvas implements ToolHost {
     );
     body.prepend(this.pages.el);
     this.renderer.setDoc(doc);
-    this.unbind = bindPointer(this.stage, this.machine, (a, e) => this.onActions(a, e), (dx, dy, zoom, x, y) => this.onWheel(dx, dy, zoom, x, y), { above: this.renderer.root });
+    this.unbind = bindPointer(this.stage, this.machine, (a, e) => this.onActions(a, e), (dx, dy, zoom, x, y) => this.onWheel(dx, dy, zoom, x, y), { above: this.renderer.root }, opts.penHelper);
     this.el.addEventListener("keydown", (e) => this.onKey(e));
     if (typeof ResizeObserver !== "undefined") {
       this.ro = new ResizeObserver(() => this.layoutChanged());

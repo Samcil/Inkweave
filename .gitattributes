@@ -1,0 +1,2 @@
+# The pen helper is pushed to the tablet as it is: Android's shell can't run a script with CRLF line ends.
+*.sh text eol=lf

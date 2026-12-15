@@ -8,12 +8,14 @@
 //   node scripts/tablet.mjs shot [name]       screenshot to dist/shots/tablet-<name>.png
 //   node scripts/tablet.mjs eval file.js      run a script in Obsidian's page and print what it returns (read-only checks)
 //   node scripts/tablet.mjs side              guided: press, hold and release the real S Pen's button step by step
+//   node scripts/tablet.mjs pen start|stop|status   the pen helper: keeps erasing after the side button is let go
 //   node scripts/tablet.mjs button            virtual S Pen: does a held side button reach Obsidian and erase?
 //
 // ADB overrides the adb path; ADB_SERIAL picks a device when several are attached.
 // Pairing (Wireless debugging) is done by the user in their own terminal:
 // `adb pair <ip:port>` then `adb connect <ip:port>`. Codes never go through here.
 import { execFileSync, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
@@ -27,6 +29,10 @@ const ADB = process.env.ADB ?? (existsSync(WINGET_ADB) ? WINGET_ADB : "adb");
 const PKG = "md.obsidian";
 const PORT = 9333;
 const PLUGIN_FILES = ["main.js", "manifest.json", "styles.css"];
+// The pen helper (scripts/pen-helper.sh) on the tablet, and where the plugin looks for it (src/engine/pen-helper.ts).
+const PEN_SCRIPT = "/data/local/tmp/inkweave-pen.sh";
+const PEN_PORT = 47110;
+const PEN_KEY = "inkweave-pen-helper";
 
 function adb(args, opts = {}) {
   const serial = process.env.ADB_SERIAL ? ["-s", process.env.ADB_SERIAL] : [];
@@ -441,6 +447,40 @@ function shot(name = String(Date.now())) {
   console.log(file);
 }
 
+/**
+ * Start, stop or look at the pen helper. It runs as adb's shell user, which may read the pen's
+ * driver; an app may not. It lives until the tablet restarts. The token is made here and goes
+ * only to the helper and to this device's localStorage: without it the helper answers nobody.
+ * `pen start "Inkweave test stylus"` follows the virtual pen instead, for tests.
+ */
+async function pen(action = "status", name = "sec_e-pen") {
+  device();
+  const running = () => sh(`ps -A -o ARGS | grep "${PEN_SCRIPT} serve" | grep -v grep | head -1`) !== "";
+  const tell = async (value) => {
+    const { browser, page } = await attach();
+    await page.evaluate(([key, v]) => {
+      if (v) localStorage.setItem(key, v);
+      else localStorage.removeItem(key);
+      // The plugin looks for the helper whenever its window comes back.
+      window.dispatchEvent(new Event("focus"));
+    }, [PEN_KEY, value]);
+    await browser.close();
+  };
+  if (action === "start") {
+    const token = randomBytes(16).toString("hex");
+    adb(["push", resolve("scripts/pen-helper.sh"), PEN_SCRIPT]);
+    sh(`sh ${PEN_SCRIPT} start ${token} ${PEN_PORT} '${name.replaceAll("'", "")}'`);
+    if (!running()) throw new Error("The pen helper did not start.");
+    await tell(`${PEN_PORT} ${token}`);
+    console.log(`Pen helper running on the tablet, following "${name}". It stops when the tablet restarts; run this again then.`);
+  } else if (action === "stop") {
+    sh(`[ -f ${PEN_SCRIPT} ] && sh ${PEN_SCRIPT} stop; rm -f ${PEN_SCRIPT}`);
+    await tell(undefined);
+    console.log("Pen helper stopped and removed from the tablet.");
+  } else if (action === "status") console.log(running() ? "Pen helper: running" : "Pen helper: not running");
+  else throw new Error("Use pen start, pen stop or pen status.");
+}
+
 /** Run a script file in Obsidian's page (an expression or an async function body) and print its result as JSON. */
 async function evaluate(file) {
   if (!file) throw new Error("Give a script file: npm run tablet -- eval check.js");
@@ -463,7 +503,8 @@ try {
   else if (cmd === "button") await button();
   else if (cmd === "eval") await evaluate(arg);
   else if (cmd === "side") await side();
-  else throw new Error(`Unknown command ${cmd}. Use status, install, watch, side, shot, button or eval.`);
+  else if (cmd === "pen") await pen(arg, process.argv[4]);
+  else throw new Error(`Unknown command ${cmd}. Use status, install, watch, side, shot, button, pen or eval.`);
 } catch (e) {
   console.error(e.message);
   process.exitCode = 1;

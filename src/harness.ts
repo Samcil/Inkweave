@@ -1,6 +1,7 @@
 // Standalone page: the editor without Obsidian. Used by the browser tests
 // and as a tablet demo. Notebook text is kept in localStorage.
 import { parseNotebook, serializeNotebook, newNotebookText } from "./core/format";
+import { connectPenHelper } from "./engine/pen-helper";
 import { InkCanvas, type Imported } from "./engine/ink-canvas";
 import type { TextLayer } from "./core/textbook";
 import { pdfOutline, pdfSizes, pdfText, renderPdfPage, type PdfDoc } from "./engine/pdf";
@@ -339,6 +340,7 @@ const templates: TemplateStore = {
 const inserted: string[] = [];
 const canvas = new InkCanvas(host, parsed.doc, {
   typesetMath,
+  penHelper: connectPenHelper(window),
   onChange(doc) {
     const out = serializeNotebook(parsed.head, doc);
     canvas.setStatus(store.set(out) ? "Saved" : "Not saved: storage unavailable");

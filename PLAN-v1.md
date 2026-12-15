@@ -277,3 +277,13 @@ The user: fix the commit email and any other issue found, finish the S Pen erase
 - [x] The tutorial and tour live on GitHub Pages (`scripts/site.mjs`, branch `gh-pages`); only the landing page, tutorial and tour are published.
 - [x] `main` (0.5.0) joined into `v1`, keeping `v1`'s files. 0.5.0's offline recogniser for printed letters is not carried over; it stays in the history (`a9cdbdb`).
 - [ ] Real S Pen: let go mid-scrub, lift, touch again at once.
+
+### Same day, evening: the eraser as in Samsung Notes, to the lift
+
+The user: lifting and touching again is close but not it. Hold the button, start erasing, let the button go, keep erasing, lift, and be back in the pen or highlighter.
+
+- [x] Why no page can: Chromium's `StylusTextSelector` keeps the whole touch from pen-down and sends nothing once the button is up (read at the tablet's exact WebView version, 158.0.8127.92); no flag turns it off.
+- [x] The pen helper: `scripts/pen-helper.sh` on the tablet, `core/pen-stream.ts` (parse, rotate), `engine/pen-helper.ts` (one connection, window offset, retry), `HELPER_ID` in the input machine. Tests red, then green. Tablet, virtual pen: let go half way, 21 of 21 lines cut, no hint, a stroke 120 ms after the lift wrote.
+- [x] A Haiku 5.5 agent used the MCP server on a copy of the demo vault: 14 calls, no errors, about 1.6 cents. It could not tell what a grey box in a render was; `render_page` now lists them.
+- [ ] Real S Pen with the helper.
+- [ ] The helper needs a computer after each tablet restart. An Android app of our own around the engine would not (native code reads the button itself).

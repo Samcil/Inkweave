@@ -118,6 +118,10 @@ test("place_math puts typeset LaTeX on the page, and read_notebook reports it ap
   assert.ok(bad.isError, "a $ cannot be stored in a maths line");
   const png = await call("render_page", { path: NOTE, page: 1 });
   assert.ok(!png.isError, "a page with maths renders");
+  const said = png.content.find((c) => c.type === "text")!.text!;
+  assert.ok(said.includes("\\frac{dy}{dx} = 2x") && said.includes("\\int_0^1"), "maths is drawn as grey boxes: the text says what each one is");
+  const corner = await call("render_page", { path: NOTE, page: 1, area: { x: 0, y: 0, w: 50, h: 50 } });
+  assert.ok(!corner.content.find((c) => c.type === "text")!.text!.includes("frac"), "only the boxes in view");
 });
 
 test("LaTeX layout is lenient: unknown commands are written by name, bad braces do not throw", () => {

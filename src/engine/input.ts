@@ -21,7 +21,12 @@
 // Android's WebView may report the button only as a context menu;
 // contextMenu() turns that into the same thing when nothing else did. Off
 // ("none") ignores the button.
+//
+// Android's WebView also goes blind when the button is let go mid-stroke. Two
+// things answer that: the pen helper, when it runs (pen-helper.ts), reports
+// the stroke to its real end; without it, a touch soon after carries on.
 import { watchButtonDrags } from "./button-drag";
+import type { PenHelper } from "./pen-helper";
 
 export type PointerKind = "pen" | "touch" | "mouse";
 export type RawPoint = { x: number; y: number; pressure: number; time: number };
@@ -127,6 +132,8 @@ const TAP_MS = 320,
 
 /** The pointer id of strokes replayed from the text catch (see button-drag.ts). */
 export const CATCH_ID = -2;
+/** The pointer id of strokes the pen helper reports (see pen-helper.ts). */
+export const HELPER_ID = -3;
 
 type ActiveStroke = {
   id: number;
@@ -188,8 +195,10 @@ export class InputMachine {
   private lastMouse = -Infinity;
   /** A stroke came from the text catch and its context menu (Android's sign of the lift) has not arrived yet. */
   private catchOpen = false;
-  /** A text-catch stroke that is the tail of a button tap just counted: ignored to its end. */
-  private tapTail = false;
+  /** The text catch is copying something already handled (a button tap just counted, or the helper's stroke): ignored to its end. */
+  private deafCatch = false;
+  /** When the pen helper's last stroke ended. */
+  private helperEnd = -Infinity;
   /** The last button-held stroke went blind before it ended: its lift arms `eraseUntil`. */
   private blindCatch = false;
   /** A plain touch before this time carries on erasing. Change it with keepErasing, so the page shows it. */
@@ -222,14 +231,33 @@ export class InputMachine {
 
   handle(e: InputEvent): Action[] {
     const out: Action[] = [];
+    if (e.id === HELPER_ID) {
+      const s = this.stroke?.suspended ? undefined : this.stroke;
+      if (e.phase === "down") {
+        // The page is getting this stroke itself.
+        if (s?.kind === "pen" && s.id !== CATCH_ID) return out;
+        if (s?.id === CATCH_ID) {
+          // The catch saw it first: the same stroke goes on, from the better source.
+          s.id = HELPER_ID;
+          this.catchOpen = false;
+          this.deafCatch = true;
+          e = { ...e, phase: "move" };
+        }
+        // The helper sees the whole scrub, so there is no rest of it to wait for.
+        if (this.eraseUntil > e.time) this.keepErasing(-Infinity, out);
+      } else if (this.stroke && this.stroke.id !== HELPER_ID) return out;
+      if (e.phase === "up") this.helperEnd = e.time;
+    }
     if (e.id === CATCH_ID) {
       // Android may send a tap's menu first and its selection after: that selection is the
       // same tap, so it must not erase, nor wait for a lift menu that already came.
       // A second "down" while the catch's stroke is live is the button pressed again mid-stroke.
       const repress = this.stroke?.id === CATCH_ID && !this.stroke.suspended;
-      if (e.phase === "down" && !repress && e.time - this.lastPress <= SIDE_TAP_MS) this.tapTail = true;
-      if (this.tapTail) {
-        if (e.phase === "leave" || e.phase === "cancel") this.tapTail = false; // the catch ends with up, then leave
+      if (e.phase === "down" && !repress && e.time - this.lastPress <= SIDE_TAP_MS) this.deafCatch = true;
+      // The helper has this stroke, or just had it (a short one can be over before its selection comes).
+      if (e.phase === "down" && (this.stroke?.id === HELPER_ID || e.time - this.helperEnd <= SIDE_TAP_MS)) this.deafCatch = true;
+      if (this.deafCatch) {
+        if (e.phase === "leave" || e.phase === "cancel") this.deafCatch = false; // the catch ends with up, then leave
         return out;
       }
     }
@@ -683,6 +711,8 @@ export function bindPointer(
   wheel: (dx: number, dy: number, zoom: boolean, x: number, y: number) => void,
   /** Follow S Pen strokes made with the side button held (see button-drag.ts), with the catch layer above this child. */
   textCatch?: { above: Element | null },
+  /** Follow the same strokes through the pen helper, when the device has one. */
+  helper?: PenHelper,
 ) {
   let rect = el.getBoundingClientRect();
   /** Pointers down now: a selection made meanwhile is a long press, not the side button. */
@@ -831,9 +861,38 @@ export function bindPointer(
         },
       })
     : undefined;
+  let helping = false;
+  let helperAt: RawPoint = { x: 0, y: 0, pressure: 0, time: 0 };
+  const unHelp = helper?.watch(({ phase, points }) => {
+    const time = performance.now();
+    if (phase === "down") {
+      // The helper reports the whole screen: only a touch on this page, in the window in use, is ours.
+      const at = points[0];
+      const hit = doc.hasFocus() ? doc.elementFromPoint(at.x, at.y) : null;
+      helping = machine.prefs.barrel !== "none" && !!hit && el.contains(hit) && !hit.closest("button, input, textarea");
+      refresh();
+    }
+    if (!helping) return;
+    const send = (p: Phase, at: RawPoint, buttons: number, samples?: RawPoint[]) => {
+      const e: InputEvent = { phase: p, id: HELPER_ID, kind: "pen", ...at, buttons, button: p === "move" || p === "leave" ? -1 : 2, width: 1, height: 1, samples };
+      const actions = machine.handle(e);
+      if (actions.length) dispatch(actions, e);
+    };
+    const local = points.map((q) => ({ x: q.x - rect.left, y: q.y - rect.top, pressure: q.pressure, time }));
+    if (phase !== "up") {
+      helperAt = local[local.length - 1];
+      // The button counts as held to the lift: letting it go changes nothing, as in Samsung Notes.
+      return send(phase, helperAt, TIP | BARREL, phase === "move" ? local : undefined);
+    }
+    helping = false;
+    const at = { ...helperAt, pressure: 0, time };
+    send("up", at, 0);
+    send("leave", at, 0);
+  });
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(refresh) : undefined;
   ro?.observe(el);
   return () => {
+    unHelp?.();
     for (const [type, fn] of handlers) el.removeEventListener(type, fn);
     doc.removeEventListener("contextmenu", onStray, { capture: true });
     unCatch?.();

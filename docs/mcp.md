@@ -18,7 +18,7 @@ Pages are numbered from 1. Positions and sizes are page units: a page is 1000 ×
 | --- | --- |
 | `list_notebooks` | Notebook files in the vault (frontmatter `inkweave: notebook`): path, page count, last modified. |
 | `read_notebook(path)` | The note's Markdown (recognised text and LaTeX live there), its bookmarks (`contents`) and, per page: paper, tint, size, stroke count, ink bounds, pictures, typeset maths and linked ink, with ids. |
-| `render_page(path, page, scale?, area?)` | A PNG of the page. `area` zooms in. Pictures and PDF pages are drawn as placeholder boxes, typeset maths as a plain frame (its LaTeX is in `read_notebook`). |
+| `render_page(path, page, scale?, area?)` | A PNG of the page. `area` zooms in. Pictures, PDF pages and typeset maths are drawn as grey boxes; the reply lists what each box in view is (file, or LaTeX) and where. |
 | `find_ink(path, page, area?)` | The bounds of each word, fraction, figure and highlight, in reading order, with colours and links. Strokes are grouped by closeness, not recognised: reading them is the agent's job. |
 | `view_picture(file)` | An image from the vault (PNG, JPEG, GIF, WebP). |
 | `search_vault(query, limit?)` | Notes containing every word (name or text) and `#tag`, best first. |

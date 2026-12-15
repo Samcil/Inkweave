@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import * as assert from "node:assert/strict";
-import { InputMachine, DEFAULT_INPUT, barrelMode, strayPenMenu, type InputEvent, type Action, type InputPrefs } from "../../src/engine/input";
+import { InputMachine, CATCH_ID, HELPER_ID, DEFAULT_INPUT, barrelMode, strayPenMenu, type InputEvent, type Action, type InputPrefs } from "../../src/engine/input";
 type InputPrefsPressure = InputPrefs["pressure"];
 
 let clock = 1000;
@@ -608,4 +608,88 @@ test("a scrub that goes still says so once, and only while it is erasing", () =>
   assert.deepEqual(m.stalled(), [], "lifted");
   run(m, [ev("pen", "down")]);
   assert.deepEqual(m.stalled(), [], "an ordinary stroke resting is not a let-go button");
+});
+
+// The pen helper (scripts/pen-helper.sh) reads the pen's driver, so it goes on reporting a
+// button-held stroke after the button is let go, when Chromium goes blind. Its strokes are the
+// truth; the text catch sees a poorer copy of the same ones.
+
+const helper = (phase: "down" | "move" | "up", over: Partial<InputEvent> = {}) =>
+  ev("pen", phase, { id: HELPER_ID, buttons: phase === "up" ? 0 : 3, button: phase === "move" ? -1 : 2, ...over });
+const caught = (phase: "down" | "move" | "up" | "leave", over: Partial<InputEvent> = {}) =>
+  ev("pen", phase, { id: CATCH_ID, buttons: phase === "down" || phase === "move" ? 3 : 0, button: phase === "move" ? -1 : 2, ...over });
+/** What the page is told to do, without the button's own light. */
+const deeds = (a: Action[]) => types(a).filter((t) => t !== "button" && t !== "hover-end");
+
+test("with the pen helper, erasing goes on until the pen lifts and the next stroke writes at once", () => {
+  const m = new InputMachine();
+  clock += 5000;
+  const scrub = run(m, [
+    helper("down"),
+    caught("down"),
+    helper("move", { x: 140 }),
+    caught("move", { x: 138 }),
+    // The button is let go here: the catch goes still and gives up, the pen goes on.
+    ...Array.from({ length: 20 }, (_, i) => helper("move", { x: 150 + i * 10, time: (clock += 100) })),
+    caught("up", { x: 138 }),
+    caught("leave"),
+    helper("move", { x: 400 }),
+    helper("up", { x: 400 }),
+    ev("pen", "leave", { id: HELPER_ID, buttons: 0 }),
+  ]);
+  assert.deepEqual([...new Set(deeds(scrub))], ["stroke-start", "stroke-move", "stroke-end"]);
+  assert.equal(deeds(scrub).filter((t) => t === "stroke-start").length, 1, "one stroke, one undo step");
+  assert.equal((scrub.find((a) => a.type === "stroke-start") as any).tool, "eraser");
+  assert.deepEqual(m.stalled(), [], "no hint to lift and touch again");
+  assert.deepEqual(m.contextMenu((clock += 19), "mouse"), [], "the lift's menu means nothing more");
+  const next = m.handle(ev("pen", "down", { time: (clock += 60) }));
+  assert.equal((next[0] as any).tool, "primary", "straight back to the tool in use");
+});
+
+test("a stroke the text catch saw first is carried on by the helper, not started again", () => {
+  const m = new InputMachine();
+  clock += 5000;
+  const a = run(m, [
+    caught("down"),
+    caught("move", { x: 120 }),
+    helper("down", { x: 121 }),
+    helper("move", { x: 200 }),
+    caught("move", { x: 198 }),
+    caught("up", { x: 198, time: (clock += 1200) }),
+    caught("leave"),
+    helper("move", { x: 300 }),
+    helper("up", { x: 300 }),
+  ]);
+  assert.deepEqual(deeds(a), ["stroke-start", "stroke-move", "stroke-move", "stroke-move", "stroke-move", "stroke-end"]);
+  assert.deepEqual(m.contextMenu((clock += 19), "mouse"), []);
+});
+
+test("a selection that arrives after the helper's lift is the same stroke, and starts nothing", () => {
+  const m = new InputMachine();
+  clock += 5000;
+  run(m, [helper("down"), helper("move", { x: 200 }), helper("up", { x: 200 })]);
+  assert.deepEqual(deeds(run(m, [caught("down"), caught("move", { x: 190 }), caught("up"), caught("leave")])), []);
+});
+
+test("a button-held tap seen by the helper switches tools once", () => {
+  const m = new InputMachine();
+  clock += 5000;
+  const a = run(m, [helper("down"), helper("up", { time: (clock += 120) }), ev("pen", "leave", { id: HELPER_ID, buttons: 0 })]);
+  assert.deepEqual(deeds(a), ["stroke-start", "stroke-cancel", "side-tap"]);
+  assert.deepEqual(deeds(run(m, [caught("down"), caught("up"), caught("leave")])), []);
+  assert.deepEqual(m.contextMenu((clock += 20), "mouse"), []);
+});
+
+test("where the page does get the stroke as pointer events, the helper's copy is left out", () => {
+  const m = new InputMachine();
+  clock += 5000;
+  const a = run(m, [
+    ev("pen", "down", { buttons: 3, button: 2 }),
+    helper("down"),
+    ev("pen", "move", { buttons: 3, x: 180 }),
+    helper("move", { x: 180 }),
+    helper("up", { x: 180 }),
+    ev("pen", "up", { x: 180, time: (clock += 700) }),
+  ]);
+  assert.deepEqual(deeds(a), ["stroke-start", "stroke-move", "stroke-end"]);
 });
