@@ -1,88 +1,188 @@
 # Inkweave
 
-Write with a stylus in a regular Obsidian Markdown note. Version 0.5.0 is a tablet prototype for Obsidian 1.8.7 or later. The default **Write** action reads separated printed letters and digits offline. You can review the result before it changes the note. Text and links continue working with the plugin disabled.
+Write by hand in Obsidian with a stylus, the way you would in Samsung Notes, Notability or Goodnotes, without leaving your vault.
 
-## Write in the editor
+A notebook is an ordinary Markdown note. Handwriting you link to another note becomes a real `[[link]]`, so Obsidian's graph, backlinks, search, block embeds and sync work with your ink.
 
-1. Open an ordinary note in Editing view. Put the cursor where the text belongs. Tap **Write** at the lower right or run **Inkweave → Handwriting to text**. From Reading view, Write switches the note to Editing. If the cursor falls inside note properties, the plugin moves insertion to the end.
-2. Print a short phrase with gaps between letters. Leave a larger space between words. Lift the pen and drag vertically with one finger to continue lower down, including on an empty note. You can drag the toolbar by the six dots on its left. Tap **Tour** for a walkthrough. Tap an active tool again or choose **Options** for its settings.
-3. Pause briefly. Check the proposed text at the bottom. Tap immediately after a letter to see alternatives, or edit the field directly with your keyboard. A manual correction stays tied to the original strokes even if you write more. Tap **↻** to replace the correction with a fresh reading of the current selection or all pen strokes.
-4. Choose **Insert text** to insert ordinary Markdown at the cursor. Or choose **Link note** and pick an existing note. For example, linking “derivatives” to Power rule inserts `[[Power rule|derivatives]]`. This creates the connection for Obsidian's graph and backlinks. You can also enter a new `[[Note title]]`, a tag or a formula such as `$y=x^3$` in the field and tap **Insert text**.
-5. Keep writing at the new cursor or tap **Done** to return to normal editing. Use Obsidian's editing, deletion and undo for inserted words. The eraser and palette Undo operate on draft strokes. After insertion, the accepted strokes are removed from the draft. No image or ink file is required to read, search or edit those words.
+> Status: 0.13.2 prototype. Every workflow below passes automated checks in Chrome and in the Obsidian 1.8.9 desktop app, and the main ones were checked on a Galaxy Tab S11 Ultra (Obsidian 1.15 for Android) with a real S Pen: writing, sideways strokes, the pages panel, lasso, Link and the graph. Holding the side button to erase is built to match Samsung Notes but not yet confirmed with a real S Pen: run the pen probe (below).
+>
+> 0.6 notebooks use new lines (pen kinds, paper colours, pictures). Inkweave 0.5 opens such a notebook read-only rather than guess, so update every device that syncs the vault.
 
-**Ink draft** pauses recognition. Lasso a word, then tap **Convert to text** to review that selection. Without a selection, all pen strokes are read. Marker strokes remain in the draft. Use the eraser or Lasso → Delete for marks you no longer need. Only the text is inserted. Colours, line widths and spatial arrangements stay in the draft while you work.
+**See it working:** [samcil.github.io/Inkweave](https://samcil.github.io/Inkweave/) has a [tablet tutorial](https://samcil.github.io/Inkweave/tutorial/) (each tool in a short recording) and a [vault tour](https://samcil.github.io/Inkweave/tour/) (links, the graph, PDFs, tasks, flashcards and AI agents).
 
-**Done** keeps unfinished writing and corrections on this device. Reopen **Write** in the same note to resume. Local drafts use the note path and follow file renames while Inkweave is running. They do not sync. Insert important work before renaming folders, switching devices or removing the plugin. A concurrent text change blocks insertion. Tap Done, check the note, place the cursor and reopen Write.
+## Quick start
 
-### Recognition limits
+1. Install: copy `main.js`, `manifest.json` and `styles.css` from `inkweave-0.13.2.zip` (made by `npm run package`) into `<vault>/.obsidian/plugins/inkweave/`, then enable **Inkweave** under Settings → Community plugins.
+2. Run **Inkweave: Open pen probe** from the command palette. Follow its steps and tap **Copy report**. It shows what your tablet actually sends: pressure, hover, and whether the side button reaches Obsidian.
+3. Run **Inkweave: New notebook**, or right-click any note → **Write in this note with Inkweave**.
 
-The small offline classifier covers A–Z, a–z and digits. Layout rules group separated print into words and lines and handle simple signs such as +, − and =. Joined handwriting, fractions, superscripts, diagrams and automatic conversion of equations to LaTeX are unreliable or unsupported. Review each result. For connected handwriting, you can use the handwriting panel of a supported keyboard in the review field or the regular editor. Inkweave cannot access Samsung Notes' internal recognition engine.
+## Writing
 
-On 2,480 isolated letters and digits from 20 held-out writers, the first choice matched exactly 75.93% of the time. The correct answer appeared among the first three 94.23% of the time. This experiment did not test complete words, maths, or a Samsung tablet. See [training, attribution and measurements](THIRD_PARTY.md).
+| Do this | Result |
+| --- | --- |
+| Write with the pen | Fountain, Ballpoint, Pencil, Calligraphy or Marker; solid, dashed or dotted; any opacity |
+| Hold the side button | The toolbar shows the eraser; touch the page and drag to erase. Lift the pen and your tool comes back, as in Samsung Notes |
+| Let the side button go before lifting the pen | The eraser stays on: the ring says "Lift and touch to keep erasing". Lift, touch again within a second and carry on without the button. Pause for a moment and you are back to your pen. On Android, the stretch between letting go and lifting does not erase, because the system hides the pen from Obsidian until it lifts |
+| Tap the page with the side button held | Picks up the eraser and keeps it, so you can erase as long as you like without holding anything; tap again to put it down. Nothing under the tap is erased. ⋮ → **Side button** → **Off** ignores the button |
+| Pause at the end of a stroke | Snaps to a line, rectangle, triangle or ellipse |
+| Draw a line, then its arrowhead as a second stroke | With Auto-fix shapes on, the two become one clean arrow (either order, within 4 seconds) |
+| One finger | Scroll (once a pen has been used; before that, fingers draw) |
+| Two fingers | Pinch to zoom |
+| Two-finger tap / three-finger tap | Undo / redo |
+| Rest your palm | Ignored |
+| Write lightly or firmly | Lines follow pressure. If your lines look thin, set Settings → Inkweave → **Pen pressure** to Light touch (or Off for an even width). Only new ink changes. |
+| Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z | Undo, redo. Keys P, H, E, L, S, K pick Pen, Highlighter, Eraser, Lasso, Change style, Laser |
+| Ctrl/Cmd+C, X, V | Copy, cut and paste a lasso selection, also between notebooks |
+| Escape | Close the open panel, then clear the selection |
+| Hover or long-press any toolbar button | A tip names it and says what it does; once one tip is showing, the next appears at once |
 
-### Layout and drawing
+Tap the active tool again for its options, as in Samsung Notes:
 
-Change just the background from the note menu or **Change note layout** command. Choose Default, Dots, Ruled or Grid. This updates the note's `cssclasses` property while preserving unrelated classes.
+- **Pen**: nib cards with a live preview, width, opacity, line style, palettes you swipe through sideways (Mine, Basic, Pastel, Deep, recent), a custom colour picker (saturation square, hue strip and hex code), an eyedropper that picks a colour from your ink, and favourite pen presets (star to save, long-press to remove). Optional "straighten lines" and "Hold to draw shapes" (pause at the end of a stroke and it snaps).
+- **Highlighter**: two tips, as in Samsung Notes: a flat tip and a chisel tip (full width across a line of text, narrower going down, slanted ends). **Lines**: Auto (a swipe that is nearly straight becomes straight, shading stays as drawn), Always straight, or Freehand. Optionally sized to the handwriting underneath. **Tap once inside a closed shape** (a circle, half of a circle split by a line, a box cell) and the whole region fills with the highlighter colour, up to the ink, holes kept; small gaps in a hand-drawn outline are bridged. A fill erases, recolours and moves like ink.
+- **Handwriting eraser**: Stroke eraser or Area eraser, size, highlighter only, and **Erase all handwriting** on this page (pictures and PDF pages stay; one undo brings it back). A ring shows the eraser while you press.
+- **Lasso**: free or rectangle, include partly-circled strokes, paste. A selection can be moved, resized, rotated (handle on top, snaps to 15°), restyled in one undo step, recoloured, cut, copied, duplicated or deleted. **Duplicate repeats**: move, turn or resize the copy, tap Duplicate again, and the next copy takes the same step: a row, a grid (duplicate the row), a ring, or a nested spiral.
+- **Change style** (the A): choose a pen, width, line style and colour, then swipe over handwriting, shapes or graphs to give them that look, as in Samsung Notes. Highlights take only the colour. To restyle a whole area, lasso it and tap Change style on the selection bar.
+- **Laser pointer**: a red beam with a fading trail or a dot, one colour or a rainbow. Never saved.
 
-To deliberately save a picture with editable strokes, use **Insert an ink drawing as an SVG at cursor** in the command palette. This is the previous Ink tool with a separate compact toolbar. Existing SVG snippets still work. Place the cursor at an embed and run **Edit ink at cursor**. The command keeps previous files available for undo and other embeds. To keep a whole page of drawings with ink links, use the optional drawing sheets described below.
+The Pen and Highlighter buttons show the nib you chose, in its ink colour, so you can see what you are writing with before you touch the page.
 
-## Try the test vault
+The **Auto-fix shapes** button (a circle and a diamond) snaps shapes as soon as the pen lifts: lines, arrows (straight, double and curved), arcs, angles, parabolas, sine waves, circles, semicircles, sectors, ellipses, rectangles, squares, rounded boxes, triangles, diamonds, kites, parallelograms, trapezoids, pentagons, hexagons, stars and hearts. A smooth curve that is none of those (a graph of a function, an S-curve) is redrawn as a least-squares cubic spline: it stays where you drew it but loses the hand's tremor. Zigzags and anything with corners stay as written. Strokes smaller than about 12 mm are never touched, so letters and digits stay as written. Off by default. The **⋯** menu has **Lock canvas** (fingers and the wheel stop scrolling and zooming, so a resting hand never moves the page; a lock appears in the strip, tap it to unlock), and sets what the side button does, whether fingers draw, two-finger tap gestures, where the toolbar docks (top, bottom, left, right or floating) and where the page bar sits (top or bottom). It also opens **Page template** and **Edit toolbar**: drag tools between "In the toolbar" and "More tools", or tap one to move it across; drag within the toolbar tray to reorder. The pen always stays. (The same button sits at the end of the pen strip.) Or drag either bar by its dotted grip, as in Samsung Notes: let go near an edge to dock, elsewhere to float. The **?** in the page bar opens the **Guide**: short animated lessons on maths to LaTeX, handwriting to text, graphs, shapes, shading, Change style, patterns, the side button, pages and AI agents (also the command "Inkweave: Open guide"). Black ink follows the theme, so it stays readable in dark mode.
 
-Extract **Inkweave-Test-0.5.0.zip** into a fresh folder. In Obsidian, open **Inkweave Test 0.5.0** as a vault. Enable community plugins for this test vault and check that Inkweave is switched on.
+## Pages, paper and pictures
 
-1. Open **Start here** to try the normal text editor. Then open **Calculus practice** in Reading view. Write directly on the dotted paper. Lift the pen away and drag vertically with a finger to scroll.
-2. Try the side button with **Pen** selected. Hold the button, touch down and erase the middle of a line. Look below the sheet for **Button held · Eraser**. Release and keep writing. A hover circle by itself does not confirm that Obsidian received the button event.
-3. Wait for **Saved**, then open **Calculus.canvas**. The board has two regular Markdown file cards connected by an edge. Zoom in and select **Calculus practice**. Where Obsidian renders interactive blocks, you can write on the card. If the host only selects or moves the card, open its note in Reading view. The board background has no freehand tool in Obsidian’s public API.
+Page tools have their own bar above the pen strip, laid out like Samsung Notes' top right, with one button per job: the page count, then **Reading mode** (book), **Insert** (+), **Pages** (list), **Full screen**, **Guide** (?) and **⋯**.
 
-## Optional drawing sheets
+- **Reading mode** hides the pen strip; the pen and fingers scroll and zoom, nothing writes. Tap the book again to write.
+- **Insert → New page** opens the template gallery: categories along the top (Basic, Study, Planning, Music, My templates), a paper colour row, and a live preview of each template. Tap one to add the page after this one or at the end; the view glides to it. The card matching the page in view is marked, so "same again" is one tap. Pulling past the last page until the ring fills also adds one like the page before.
+- **Templates**: plain, dotted, lined, narrow lined, squared, Cornell notes, graph paper, graph with axes, isometric, checklist, weekly planner, storyboard and music staves.
+- **Paper colour**: any colour. Swipe the colour strip (white, lemon, peach, blush, lilac, lavender, periwinkle, ice, aqua, green, grey, graphite, navy, forest, black) or tap the round colour wheel for any colour by hue, shade or hex code. In a dark theme light colours are dimmed, and ink flips to stay readable on dark paper.
+- **My templates**: **Import PDF or image** makes a template from a picture or a PDF's first page; **Save this page as a template** keeps the page you're on (with its ink if you switch that on). In Obsidian they are one-page notebooks in the vault folder `Inkweave templates`, so they sync, and you can open one and write on it to change it.
+- **⋮ → Page template** applies a template or a colour to **this page** or **all pages** (one tap on a colour recolours), and sets vertical or sideways scrolling. Your ink stays; a template's background goes beneath it. A PDF page keeps its PDF and only takes the paper colour.
+- **Pages** opens thumbnails: tap one to jump to it. Each thumbnail has a **ribbon** in its corner, as in Samsung Notes: empty when the page has no bookmark, orange when it has. Tap it to bookmark the page (it appears in **Contents** as a chapter) or to take the bookmark off (Undo brings it back). The **⋮** menu moves the page up or down, duplicates or deletes it, and its Name and level renames a bookmark or makes it a section or subsection.
+- **Full screen** hides Obsidian's tabs, header, ribbon and status bar around the notebook; tap again to bring them back.
+- **Insert** (+) opens a menu like Samsung's:
+  - **PDF from this device** and **Image from this device** open your file picker. In Obsidian the file is saved to your attachments folder (Settings → Files and links) and linked, so it syncs with the vault. On a tablet, **Camera** takes a photo.
+  - **Voice recording** records from the microphone; Stop saves an audio file to your attachments and adds `![[Recording ….webm]]` to the note's text, where Obsidian plays it.
+  - In the browser demo, device files stay in memory until you reload, and a PDF loads a pinned copy of pdf.js (3.11.174, checked by SRI hash) from cdnjs the first time.
+- **Insert → Picture from vault** puts an image in the middle of the page, selected, so the lasso can move, resize or delete it. Pictures sit beneath your ink.
+- **Insert → PDF pages from vault** adds one page per PDF page, drawn by Obsidian's own PDF reader, to write on. The PDF stays where it is in the vault; renaming or moving it keeps the notebook working.
 
-For a full sheet, use the **Add a drawing sheet** command. This adds one writing area at the end of the note. If the note already has an Inkweave preview on its own line, the command wraps that preview in an `inkweave` code block and keeps the same ink. Switch to Reading view if the source is visible. In Live Preview move the cursor outside the block. On subsequent visits write directly in the block. **Add page** appends another independent sheet at the end of the same note. Use Paper → Default to let the note background show through. Earlier pages keep their paper.
+## Textbooks
 
-To put that note on an existing Obsidian Canvas, use Canvas’s **Add note from vault** control. Choose the note and resize the card to fit. Use a note card for shared ink. Pasting an ink block into a plain text card is unsupported. Canvas controls placement, zoom and connections. Inkweave renders handwriting inside the note.
+Insert a PDF's pages and study on them:
 
-The command **Open full-screen pad for a non-inline note** keeps the older preview workflow available. Use **Add a drawing sheet** to convert later.
+- **Highlight like text.** On printed text, the highlighter snaps to the words you swipe, one clean band per line, across lines in reading order. Circle a figure and it stays a freehand loop.
+- **Quote in note.** After a highlight, tap **Quote in note**. The words go into the note as a quote with a link back to the page (`[[Book.pdf#page=12|Book, p. 12]]`), so search, backlinks and the graph see them.
+- **Links work.** With the lasso, tap a link in the PDF: a link inside the book jumps to that page (if you inserted it), a web link opens in the browser.
+- **Contents.** **Pages → Contents** lists the PDF's table of contents in the book's own order, nested chapters and sections, and marks the one you're in; tap any entry to go there. **Add** makes your own entry for the page in view (chapter, section or subsection); it sits among the PDF's entries by page. Each entry's **⋯** renames, pins (pinned entries show at the top), hides (the "N hidden" button shows them again, dimmed) and, for your own entries, indents, outdents or deletes. Chevrons fold a chapter. The PDF itself is never changed: renames, pins and hides are kept in the notebook.
 
-## Explore the tools
+## Handwriting to text
 
-Tap **Tour** in the sheet toolbar. The highlighted button matches the explanation on the card. Use **Next** and **Back**, tap a toolbar icon, or choose a numbered step from the dropdown. Tap blank space on the sheet to leave. The tour leaves your ink and tool choice alone. Tap **End tour** or **Finish** to return to the sheet. Select some ink with Lasso and reopen the tour to include Link note, Duplicate, Delete and Deselect.
+Lasso some handwriting and tap **To text** or **To LaTeX**. The selection is read, you can correct the result while the maths renders below it, and **Insert into note** adds it to the note's own Markdown, so Obsidian search finds it. For maths, **Place on page** swaps the handwriting for typeset maths in the same place (Obsidian's own MathJax; KaTeX in the browser demo). It is stored as LaTeX, moves and resizes with the lasso like a picture, and one undo brings the handwriting back. The note's text shows above the pages under **Note text**.
 
-Outside the tour, pause a mouse or a hover-capable S Pen over a control for a quick hint. Keyboard users can focus a button with Tab, navigate the tour with the arrow keys and dismiss help with Escape. If Android does not send pen hover events, use the Tour button and tap the controls instead.
+**To text needs no key**, as in Samsung Notes: the selected strokes (their coordinates, not a picture) go to Google's free handwriting input service (the one Google Input Tools uses), only when you tap the button. It needs an internet connection. It is an unofficial endpoint with no key or account, so Google could change it; if it stops working, switch To text to your AI provider in settings. The result says who read it.
 
-## Upgrade an existing vault
+**To LaTeX**, and To text if you prefer, use your own AI provider (Settings → Inkweave → Handwriting recognition): **Anthropic**, **OpenAI or any OpenAI-compatible service** (OpenRouter, Groq, Mistral, LM Studio, or a local Ollama with no key), or **Google Gemini**. For OpenAI-compatible and Gemini, type the model name your account offers (one that reads images). The key is kept in Obsidian's secret storage (Obsidian 1.11.4 and later) or, on older versions, in this device's local storage; never in `data.json`, which syncs. Only the selected ink, as a picture, is sent, and only when you tap the button. A paid provider bills each conversion to your account.
 
-Back up the vault first. Close Obsidian, extract the plugin ZIP, then copy `main.js`, `manifest.json`, `styles.css` and `THIRD_PARTY.md` from its `inkweave` folder into `.obsidian/plugins/inkweave/` in your vault. Enable hidden files in your file manager if necessary. Leave `data.json`, your notes and the vault's top-level `Inkweave/` folder in place. Restart Obsidian and enable Inkweave under Settings → Community plugins. The new reader accepts version 0.1 ink. Earlier plugin builds cannot display the new styles faithfully.
+## Linking handwriting to your vault
 
-## Draw and edit on sheets
+1. Choose **Lasso** and circle an equation.
+2. Tap **Link** and pick a note. Typing finds notes by name or alias, letters in order (`pwr` finds Power rule); existing notes come first, and **Link to new note** last.
+3. The notebook now contains `- [[Power rule]] ![[… .svg]] ^iw-…`. Obsidian sees an ordinary link: it appears in the graph and in Power rule's backlinks.
+4. Click that backlink, or any `[[Notebook#^iw-…]]` block link: the notebook opens and the equation flashes.
+5. **Copy link** copies a block link. Paste it with `!` in front (`![[Notebook#^iw-…]]`) to embed the handwriting in another note. It renders as an image, even in Reading view, on Publish, or with the plugin turned off.
 
-- Tap an active tool again or use the sliders icon for options. Choose Brush for pressure-sensitive ink or Fineliner for constant width. Watch the stroke sample while dragging a slider. Use the dock icon to move the toolbar above or below the page. Change colour, width or highlighter opacity. Pin up to four favourite styles across both tools.
-- Hold the S Pen side button while the tip touches the page to erase temporarily. Release it to resume the previous tool. This depends on the device forwarding pointer events. If the button opens a system menu or has no effect, select **Eraser**. Choose Area for partial cuts, Whole stroke for complete strokes, or filter to highlights only. Finger strokes are ignored.
-- Select **Lasso**, then tap one stroke or circle several. Tap Lasso again for Rectangle or Include partial strokes. Full containment is the default. Drag inside the selection to move, pull the round handle to resize, or duplicate, delete or link the selection. Unlink before erasing or deleting linked strokes. Duplicates are independent.
-- Pen and Highlighter snap large, closed triangles and boxes by default. Switch off **Snap closed shapes** for freehand work. Choose **Shape** to sketch a line, rectangle, triangle, circle or ellipse. Auto keeps uncertain gestures freehand. Choose a specific shape or arrow to drag between two points.
-- Change paper from the book icon. Use the arrows to undo or redo. Full-screen keyboard shortcuts include Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z. Optional tools can be hidden in plugin settings.
-- Inline ink autosaves after a pause. **Save** checks the vault, confirms with **Ink saved** and keeps the note open. In full screen **Save** closes the pad. Closing it normally also saves. Save before switching apps. A crash can lose unsaved work. Undo history lasts up to 80 edits in the current session.
+Each linked excerpt has a small SVG image saved in your attachment folder. When you remove the link it goes to Obsidian's trash.
 
-## Link an equation
+## How your notes are stored
 
-1. In Calculus practice, lasso the handwritten answer. Tap **Link note** and select Power rule or another existing note.
-2. Tap the chain icon to review linked equations. Choose an equation to select it or **Copy return link** to copy a precise block jump.
-3. Save, open the highlighted excerpt's note link and check the native Backlinks pane. Paste the copied block link into the target if you want a direct jump. Inkweave leaves the target note untouched.
-4. Restart the vault, open Calculus practice and verify the strokes and their links.
+```markdown
+---
+inkweave: notebook
+---
+# Anything you type here stays exactly as you wrote it.
+%% Inkweave: handwriting data below. Edit above this line. %%
 
-Keep the vault's `Inkweave/` directory of JSON and SVG files in backups and sync. Native links and equation excerpts work without the plugin. An inline block displays its source when Inkweave is off. To show a static SVG instead, remove just the opening and closing code fences around its preview embed. Keep the embed itself. Obsidian may treat the preview inside a code block as an unlinked attachment. Keep generated embed and link lines intact. Copying them to other notes can share ink across notes. Unlinked SVGs are retained. Writes are atomic per file only. A failed save attempts to restore existing files without overwriting concurrent changes. Orphan files can remain after interruption. If saving a sheet fails when the last view closes, Inkweave tries to preserve the local page and link targets in `Inkweave/Recovery-….json`. A forced close of a text-editor draft also attempts this backup if local storage fails. Recovery files are manual backups. There is no automatic merge or restore. Keep both versions until reviewed.
+- [[Power rule]] ![[Calculus practice iw-r1.svg]] ^iw-r1
+
+- attachment [[Papers/worksheet.pdf#page=1]] ^iw-q7m2x0d4k1
+
+- math $\frac{dy}{dx} = 3x^2$ ^iw-m4thq8z1
+
+%%
+```inkweave-page
+page p1a2b3 plain 1000x1294 cream
+! q7m2x0d4k1 0 0 1000 1294 locked
+! m4thq8z1 120 300 300 90
+@ r1 k3j9a8x2pq
+k3j9a8x2pq f auto 2.6 m4b2k1 BQ…
+```
+%%
+```
+
+- **Open as Markdown** (view menu) shows this text. Edit above the Inkweave line freely. Removing a link line removes that link; removing an `attachment` line removes that picture.
+- Pictures are linked, not copied: the `attachment` line is an ordinary link, so the file shows the notebook in its backlinks and Obsidian updates it when you rename the file.
+- Each stroke is one line. Edits to different pages on two devices merge cleanly with Git. Edits to the same page need a union merge (`merge=union` in `.gitattributes`), which keeps both devices' ink.
+- If the hidden section is damaged (a bad merge, a hand edit), the notebook opens read-only with the line number and is never overwritten. Fix the text and it becomes editable again.
+- If Sync changes the file while you have unsaved strokes, Inkweave merges the two by stroke rather than discarding either.
+- Contents entries you add, and your renames, pins and hides of a PDF's entries, are kept in an `inkweave-contents` block after the pages, one line each.
+
+## Use with AI agents (MCP)
+
+`dist/inkweave-mcp.mjs` is an [MCP](https://modelcontextprotocol.io) server that gives an AI agent (Claude Desktop, Claude Code, Copilot for Obsidian, any MCP client) the tools to do what you do by hand:
+
+- **Look:** see a page, find each word and figure on it, search the vault, follow links and backlinks.
+- **Write and draw:** handwriting, LaTeX maths by hand or typeset, shapes, curves, highlights, shading and pictures.
+- **Change:** erase, move, resize, copy and restyle ink, and undo.
+- **Connect:** turn ink into a link to a note, so the graph sees it, and write or edit Markdown notes.
+- **Organise:** add, order, restyle and bookmark pages, use your templates, and bring in PDF pages to annotate.
+
+It is one self-contained file; build it with `npm run build` (or `node scripts/build.mjs mcp`) and point it at your vault folder. In Claude Desktop's `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "inkweave": {
+      "command": "node",
+      "args": ["C:/path/to/Inkweave/dist/inkweave-mcp.mjs", "C:/path/to/your/vault"]
+    }
+  }
+}
+```
+
+In Claude Code: `claude mcp add inkweave -- node /path/to/dist/inkweave-mcp.mjs /path/to/vault`. Obsidian reloads a notebook when the agent writes to it. Add `--read-only` at the end to let an agent look and change nothing. The server stays inside that folder, but it can read every note there, and what the agent reads goes to the model you chose. It never deletes or overwrites a note, and never writes a notebook it could not read. Tools and details: [docs/mcp.md](docs/mcp.md).
+
+## Limits
+
+- The side button only works if Android passes it to Obsidian. Some Samsung settings (Air Command, Air Actions) take the button first. The pen probe tells you.
+- On Samsung tablets (checked on a Galaxy Tab S11 Ultra), open Settings and search **S Pen**, then **Air command**:
+  - turn off **Open Air command with Pen button**, or pressing the side button while hovering opens Samsung's menu instead of reaching Obsidian (and Inkweave can't show the eraser);
+  - turn off **Show Air command icon** if the floating pencil at the screen edge gets in the way (it is Samsung's, not Inkweave's).
+  Also search **Block gestures with S Pen** and turn it on, so a stroke near the screen edge never triggers Android's back gesture (a plugin can't block it).
+- Obsidian opens its sidebars when you swipe sideways. Inkweave keeps swipes that start on the page for itself (pen and finger), so open the sidebars from the buttons in the tab bar, or swipe outside the page.
+- iPad: Apple Pencil double-tap and squeeze are not available to plugins. Use the Eraser tool, or a finger tap with fingers set to "never draw".
+- On a tablet, Obsidian's sidebars are drawers that float over the note unless pinned (the pin at the drawer's foot). While one is open the page shrinks to fit beside it and fits back when it closes; tapping the page closes the drawer, as Obsidian does for every note. Pin the drawer to write with it open.
+- PDF pages render at a fixed sharpness (1800 px wide); zooming far in on a PDF page looks soft.
+- A 0.10 notebook with typeset maths on a page opens **read-only** in Inkweave 0.9 or older, for the same reason.
+- A 0.11 notebook with a highlighter fill opens **read-only** in Inkweave 0.10 or older, for the same reason.
+- A 0.12 notebook with one of the new templates (narrow lined and later in the list above) or contents entries opens **read-only** in Inkweave 0.11 or older, for the same reason.
+- A 0.13 notebook with a page in a custom paper colour (a hex code) opens **read-only** in Inkweave 0.12 or older, for the same reason.
+- A 0.8 notebook that uses the chisel highlighter opens **read-only** in Inkweave 0.7 or older (the parser refuses unknown pens rather than lose them). Update every device.
+- Not yet built: audio synced to ink (recordings are saved, not linked to strokes), sticky notes, tables, document scan, layers, infinite canvas (pages are a fixed size; add pages instead), text boxes, pasting an image from the clipboard. Inkweave 0.4 sheets are not imported.
 
 ## Development
 
-Use Node 24 and npm. The plugin runs on Obsidian's JavaScript host with no additional runtime dependencies.
+Node 22.6 or later.
 
 ```sh
 npm ci
-npm test
-npm run build
-npm run browser
-npm run bench
-npm run package
+npm test          # unit tests (core, textbook, shape corpus, input state machine, merges via git, MCP server)
+npm run build     # type-check, build main.js, dist/harness.html and dist/inkweave-mcp.mjs
+npm run browser   # 24 checks in Chrome with trusted pen/touch input (CHROME_PATH to override)
+npm run obsidian  # 17 checks in the real Obsidian app, isolated profile (OBSIDIAN_PATH to override)
+npm run bench     # core timings on a 500-stroke page
+npm run package   # plugin ZIP and test-vault ZIP, verified, no zip binary needed
 ```
 
-The browser test uses a local Chromium executable at `/usr/bin/chromium` or `CHROME_PATH`. Packaging requires zip and unzip. The test vault ZIP includes a fresh configuration and example notes. Never extract the test vault over an existing vault.
-
-The Chromium check exercises the compiled plugin with simulated Obsidian APIs. Interactive rendering in real Canvas cards, Android pen events, palm rejection, battery use, native backlinks and Obsidian's mobile theme still require device checks. See [QA](QA.md), [architecture and measurements](ARCHITECTURE.md) and [the brief](BRIEF.md). License choice remains open.
+`dist/harness.html` is a single file that runs the editor without Obsidian. Open it on a tablet to try the pen. See [ARCHITECTURE.md](ARCHITECTURE.md), [QA.md](QA.md) and [the brief](BRIEF.md). Licence: not chosen yet.

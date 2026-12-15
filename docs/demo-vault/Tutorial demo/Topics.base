@@ -1,0 +1,38 @@
+filters:
+  and:
+    - file.inFolder("Tutorial demo")
+    - file.ext == "md"
+    - '!status.isEmpty()'
+properties:
+  file.name:
+    displayName: Topic
+  file.tags:
+    displayName: Tags
+  status:
+    displayName: Status
+  file.folder:
+    displayName: Folder
+views:
+  - type: table
+    name: By status
+    groupBy:
+      property: note.status
+      direction: ASC
+    groupOrder:
+      - learning
+      - revised
+      - mastered
+    order:
+      - file.name
+      - file.tags
+      - note.status
+      - file.folder
+  - type: table
+    name: Still learning
+    filters:
+      and:
+        - 'status == "learning"'
+    order:
+      - file.name
+      - file.tags
+      - file.folder

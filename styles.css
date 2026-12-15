@@ -1,1081 +1,3002 @@
-.iw-pad {
-  container: inkweave / inline-size;
-  --iw-accent: #006c64;
-  --iw-edge: var(--background-modifier-border, #d7dcde);
-  --iw-surface: var(--background-primary, #fff);
-  --iw-lift: 0 3px 12px #0b293611, 0 1px 2px #0b293610;
-  --iw-tap: 42px;
-}
-.modal.iw-pad {
-  width: 100%;
-  height: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-  margin: 0;
-  background: var(--background-secondary, #edf1f3);
-  overflow: hidden;
-  border: 0;
-  border-radius: 0;
-}
-.iw-pad .modal-header,
-.iw-pad .modal-close-button,
-.iw-pad [hidden] {
-  display: none !important;
-}
-.iw-pad .modal-content {
+/* Inkweave. Colours come from Obsidian theme variables, with fallbacks for
+   the standalone harness. The canvas reads the --iw-* values at runtime. */
+
+.iw-editor,
+.iw-read-pages {
+  --iw-desk: color-mix(in srgb, var(--background-secondary, #ecebe7) 45%, #86868c);
+  --iw-paper: var(--background-primary, #fffffd);
+  --iw-pattern: var(--background-modifier-border, rgba(0, 0, 0, 0.16));
+  --iw-ink: var(--text-normal, #1e1e1e);
+  --iw-accent: var(--interactive-accent, #7c5cff);
+  --iw-shadow: rgba(0, 0, 0, 0.12);
+  --iw-bar: var(--background-primary, #ffffff);
+  --iw-text: var(--text-normal, #1e1e1e);
+  --iw-muted: var(--text-muted, #6b6b6b);
+  --iw-hover: var(--background-modifier-hover, rgba(0, 0, 0, 0.06));
+  --iw-border: var(--background-modifier-border, rgba(0, 0, 0, 0.12));
+  --iw-chrome: #1c1c1e;
+  --iw-card: #2a2a2d;
+  --iw-chrome-text: #f2f2f4;
+  --iw-chrome-muted: #a0a0a8;
+  --iw-chrome-hover: rgba(255, 255, 255, 0.08);
+  --iw-chrome-active: rgba(255, 255, 255, 0.18);
+  --iw-chrome-line: rgba(255, 255, 255, 0.14);
+  --iw-switch: #3e8bff;
+  --iw-tint-cream: #fbf5e6;
+  --iw-tint-mint: #ecf7ef;
+  --iw-tint-sky: #ebf3fb;
+  --iw-tint-rose: #fbeef1;
+  --iw-tint-slate: #eceef1;
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  position: relative;
-  margin: 0;
   width: 100%;
   height: 100%;
-  padding: 10px;
-  box-sizing: border-box;
-  gap: 8px;
-  overflow: hidden;
-}
-.iw-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 6px;
-  align-items: center;
-  position: relative;
-  z-index: 4;
-}
-.iw-title {
-  padding-left: 8px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.iw-end,
-.iw-strip,
-.iw-selection,
-.iw-row,
-.iw-group {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-.iw-end {
-  justify-content: flex-end;
-}
-.iw-strip,
-.iw-popup,
-.iw-regions,
-.iw-selection {
-  background: var(--iw-surface);
-  padding: 4px;
-  border-radius: 16px;
-  border: 1px solid var(--iw-edge);
-  box-shadow: var(--iw-lift);
-}
-.iw-pad .modal-content button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 9px;
-  min-width: var(--iw-tap);
-  width: auto;
-  margin: 0;
-  height: var(--iw-tap);
-  gap: 5px;
-  font-size: 14px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-normal, #263b44);
-  border-radius: 11px;
-  border: 0;
-  touch-action: manipulation;
-  white-space: nowrap;
-  position: relative;
-}
-.iw-pad .modal-content button:disabled {
-  opacity: 0.38;
-}
-.iw-pad button svg {
-  width: 20px;
-  height: 20px;
-  stroke-width: 1.9;
-  flex-shrink: 0;
-}
-.iw-pad .modal-content button:enabled:hover {
-  background: var(--background-modifier-hover, #e8eff0);
-}
-.iw-pad .modal-content button:focus-visible {
-  outline: 2px solid var(--interactive-accent, #00796c);
-  outline-offset: 1px;
-}
-.iw-pad .modal-content button:is(.iw-save, [aria-pressed="true"]):enabled {
-  background: var(--iw-accent);
-  color: white;
-}
-.iw-pad .modal-content button.iw-save {
-  padding: 0 14px;
-}
-.iw-strip button[style*="--iw-swatch"]::after,
-.iw-favourites button[style*="--iw-swatch"]::after {
-  content: "";
-  position: absolute;
-  bottom: 4px;
-  width: 19px;
-  height: 4px;
-  border-radius: 4px;
-  background: var(--iw-swatch);
-  box-shadow: 0 0 0 1px #ffffffa8;
-}
-.iw-popup,
-.iw-regions {
-  position: absolute;
-  max-width: 100%;
-  width: 342px;
-  padding: 14px;
-  box-sizing: border-box;
-  overflow: auto;
-  overscroll-behavior: contain;
-  font-size: 14px;
-  box-shadow: 0 12px 42px #0002;
-}
-.iw-popup {
-  top: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: grid;
-  gap: 8px;
-  max-height: calc(
-    100vh - 154px - env(safe-area-inset-top, 0px) -
-      env(safe-area-inset-bottom, 0px)
-  );
-}
-.iw-panel-title {
-  justify-content: space-between;
-  font-weight: 600;
-  font-size: 16px;
-}
-.iw-popup .iw-row:not(.iw-panel-title) > button {
-  flex: 1;
-}
-.iw-popup label {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-height: 40px;
-}
-.iw-popup input[type="range"] {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  accent-color: var(--iw-accent);
-}
-.iw-popup label span {
-  min-width: 26px;
-  font-variant-numeric: tabular-nums;
-}
-.iw-popup input[type="color"] {
-  width: 30px;
-  height: 30px;
-  min-width: 24px;
-  cursor: pointer;
-}
-.iw-popup .iw-palette button {
-  min-width: 0;
-  padding: 0;
-}
-.iw-palette button::before {
-  content: "";
-  border-radius: 50%;
-  width: min(26px, 6vw);
-  aspect-ratio: 1;
-  background: var(--iw-swatch);
-  box-shadow: 0 0 0 1px #ffffff90;
-}
-.iw-choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-}
-.iw-favourites {
-  flex-wrap: wrap;
-}
-.iw-stage {
-  flex: 1;
   min-height: 0;
-  display: grid;
-  place-items: center;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  container-type: size;
-}
-.iw-sheet {
-  position: relative;
-  aspect-ratio: 3/2;
-  width: min(100%, calc(150vh - 244px));
-  width: min(100cqw, 150cqh);
-  box-shadow: var(--iw-lift);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.iw-sheet canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  touch-action: none;
-  cursor: crosshair;
-  user-select: none;
+  outline: none;
+  color: var(--iw-text);
+  background: var(--iw-desk);
+  font-family: var(--font-interface, system-ui, sans-serif);
   -webkit-user-select: none;
+  user-select: none;
   -webkit-touch-callout: none;
 }
-.iw-status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 13px;
-  text-align: center;
-  line-height: 44px;
-  min-height: 44px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-muted, #526671);
-}
-.iw-selection {
-  position: absolute;
-  z-index: 2;
-  bottom: 6px;
-  width: max-content;
-  left: 50%;
-  max-width: calc(100% - 16px);
-  transform: translateX(-50%);
-}
-.iw-regions {
-  right: 10px;
-  top: 70px;
-  width: max-content;
-  max-width: calc(100% - 20px);
-  max-height: 65%;
-  z-index: 3;
-}
-.iw-group {
-  flex-wrap: wrap;
-}
-.iw-group + .iw-group {
-  border-top: 1px solid var(--iw-edge);
-}
-@container inkweave (max-width: 480px) {
-  .iw-pad .modal-content {
-    --iw-tap: 38px;
-    padding: 5px;
-    gap: 5px;
-  }
-  .iw-strip,
-  .iw-selection {
-    max-width: 100%;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 1px;
-  }
-  .iw-pad .iw-strip button,
-  .iw-pad .iw-selection button {
-    padding: 0 6px;
-  }
-  .iw-pad .iw-selection button {
-    font-size: 0;
-    gap: 0;
-  }
-  .iw-popup {
-    max-height: calc(100vh - 196px);
-  }
-}
 
-.iw-pad .modal-content:has(.iw-selection:not([hidden])) .iw-status {
-  visibility: hidden;
-}
-@container inkweave (min-width: 760px) {
-  .iw-pad .modal-content:has(.iw-selection:not([hidden])) .iw-status {
-    text-align: left;
-    visibility: visible;
-    padding-left: 8px;
-    padding-right: 428px;
-  }
-  .iw-selection {
-    right: 10px;
-    left: auto;
-    transform: none;
-  }
-}
-button.iw-write {
-  width: auto;
-  margin: 0;
-  position: absolute;
-  right: calc(18px + env(safe-area-inset-right, 0px));
-  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
-  z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 17px;
-  border: 0;
-  border-radius: 24px;
-  color: white;
-  background: #006c64;
-  font-size: 15px;
-  font-weight: 600;
-  box-shadow: 0 4px 16px #002e3140;
-}
-button.iw-write:hover {
-  color: white;
-  background: #00554e;
-}
-button.iw-write svg {
-  width: 19px;
-  height: 19px;
-}
-
-/* Guided help sits inside the pad so it follows tablet safe areas. */
-.iw-tour {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  overflow: hidden;
-}
-.iw-spot {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 14px;
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 0 5px #16cbb2,
-    0 0 0 200vmax rgba(7, 22, 32, 0.57);
-}
-.iw-pad .modal-content .iw-hinted {
-  outline: 3px solid #19bda6;
-  outline-offset: 1px;
-}
-.iw-card,
-.iw-hint {
-  position: absolute;
+/* Widths include padding and border, so max-width: 100% really fits. */
+.iw-editor,
+.iw-editor *,
+.iw-editor *::before,
+.iw-editor *::after {
   box-sizing: border-box;
-  border-radius: 16px;
-  padding: 18px;
-  width: min(360px, calc(100% - 16px));
-  line-height: 1.45;
-  font-size: 15px;
-  background: var(--iw-surface);
-  color: var(--text-normal, #192e36);
-  box-shadow:
-    0 12px 44px #07192342,
-    0 1px 4px #07192333;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.iw-step {
-  color: var(--text-muted, #536973);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 1.4px;
-  margin-bottom: 6px;
-}
-.iw-message strong {
-  font-size: 21px;
-}
-.iw-message p {
-  margin: 6px 0 16px;
-}
-.iw-nav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.iw-nav button:first-child {
-  margin-right: auto;
-}
-.iw-hint {
-  z-index: 9;
-  font-size: 13px;
-  width: max-content;
-  max-width: min(280px, calc(100% - 16px));
-  background: #102d32;
-  color: #fff;
-  pointer-events: none;
-  padding: 10px 14px;
-  border-radius: 10px;
-  overflow: hidden;
-}
-.iw-hint div {
-  color: #d5edea;
-  margin-top: 3px;
-}
-@container inkweave (max-width: 920px) {
-  .iw-head {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .iw-strip {
-    grid-row: 2;
-    grid-column: 1/-1;
-    justify-self: center;
-  }
-  .iw-regions {
-    top: 116px;
-  }
-}
-@media (max-height: 400px) {
-  .iw-card {
-    padding: 10px 14px;
-    font-size: 13px;
-    width: min(450px, calc(100% - 16px));
-  }
-  .iw-message p {
-    margin: 3px 0 6px;
-  }
-  .iw-message strong {
-    font-size: 16px;
-  }
-  .iw-step {
-    margin-bottom: 2px;
-  }
 }
 
-/* Inline notes and Canvas cards use the available column width, even when
-   the viewport is wide. The sheet itself retains exclusive pen gestures. */
-.iw-pad.iw-inline {
-  pointer-events: auto;
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid var(--iw-edge);
-  border-radius: 14px;
-  background: var(--background-secondary, #edf1f3);
-  color: var(--text-normal);
-  font: var(--font-ui-small, 14px)/1.4 var(--font-interface, sans-serif);
-  isolation: isolate;
-  overflow: hidden;
-  user-select: none;
-}
-.iw-inline .modal-content {
-  height: auto;
-  max-height: none;
-  touch-action: pan-y pinch-zoom;
-}
-.iw-inline .iw-stage {
-  flex: none;
-  width: 100%;
-  aspect-ratio: 3/2;
-}
-.iw-inline .iw-sheet {
-  width: 100%;
-}
-.iw-inline .iw-popup {
-  max-height: calc(66cqw + 18px);
-}
-.iw-inline .iw-regions {
-  max-height: 65cqw;
-}
-.iw-hint-text,
-.iw-sync {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-.iw-hint-text {
-  min-width: 0;
-}
-.iw-signal,
-.iw-sync {
-  font-size: 12px;
-  line-height: 1.4;
-}
-.iw-signal:empty,
-.iw-sync:empty {
-  display: none;
-}
-.iw-signal {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 20px;
-  background: var(--iw-surface);
-  color: var(--text-normal, #263b44);
-}
-.iw-signal::before {
-  content: "";
-  background: #1eaf93;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-.iw-signal[data-held="true"] {
-  background: var(--iw-accent);
-  color: white;
-}
-.iw-signal[data-held="true"]::before {
-  background: #fff;
-}
-.iw-sync {
-  flex: 0 0 auto;
-  max-width: 40%;
-  font-weight: 600;
-}
-@container inkweave (max-width: 480px) {
-  .iw-inline .iw-strip {
-    width: 100%;
-    box-sizing: border-box;
-    display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
-  }
-  .iw-inline .iw-strip button {
-    min-width: 0;
-    padding: 0;
-  }
-  .iw-inline .iw-popup {
-    padding: 9px;
-  }
-  .iw-inline .iw-status:has(.iw-signal:not(:empty)) .iw-hint-text {
-    display: none;
-  }
-  .iw-inline .iw-card {
-    padding: 12px;
-    font-size: 13px;
-  }
-  .iw-inline .iw-message strong {
-    font-size: 17px;
-  }
-  .iw-inline .iw-message p {
-    margin: 4px 0 10px;
-  }
+/* Obsidian styles every <button>: a background and shadow, and on tablets
+   4px 20px padding (".is-tablet button:not(.clickable-icon)", specificity
+   0,2,1), which beat single-class rules like .iw-swatch and turned the colour
+   dots into grey ovals. This reset ties that selector and wins by loading
+   later. Inkweave's own button rules set these three through --iw-b-* so
+   their order among themselves is unchanged; a rule of 0,2,1 or more may
+   still set them directly. Checked in obsidian-check.mjs with tablet classes. */
+.iw-editor button:not(.clickable-icon) {
+  padding: var(--iw-b-pad, 0);
+  background: var(--iw-b-bg, transparent);
+  box-shadow: var(--iw-b-shadow, none);
 }
 
-@container inkweave (max-width: 759px) {
-  .iw-pad
-    .modal-content:has(.iw-selection:not([hidden]))
-    .iw-status:has(.iw-signal:not(:empty)) {
-    visibility: visible;
-    padding-right: 178px;
-    justify-content: flex-start;
-  }
-  .iw-pad .modal-content:has(.iw-signal:not(:empty)) .iw-selection {
-    right: 5px;
-    left: auto;
-    transform: none;
-    gap: 1px;
-    padding: 3px;
-  }
-  .iw-pad .modal-content:has(.iw-signal:not(:empty)) .iw-selection button {
-    font-size: 0;
-    padding: 0 6px;
-    min-width: 34px;
-    gap: 0;
-  }
-  .iw-pad
-    .modal-content:has(.iw-selection:not([hidden]))
-    .iw-status:has(.iw-signal:not(:empty))
-    :is(.iw-sync, .iw-hint-text) {
-    display: none;
-  }
-  .iw-signal {
-    white-space: normal;
-    max-width: 100%;
-    font-size: 11px;
-  }
-}
-.iw-slider,
-.iw-slider input[type="range"] {
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  direction: ltr;
-}
-.iw-popup .iw-slider input[type="range"] {
-  box-sizing: border-box;
-  height: 34px;
-  padding: 0;
-  margin: 0;
-  background: linear-gradient(var(--iw-accent), var(--iw-accent)) center / 100%
-    4px no-repeat;
-  box-shadow: none;
-  cursor: ew-resize;
-}
-.iw-pad .iw-popup {
-  width: 360px;
-  padding: 10px 14px;
-  gap: 5px;
-  grid-template-columns: minmax(0, 1fr);
-}
-.iw-pad .iw-popup canvas {
-  display: block;
-  margin: 0;
-  box-sizing: border-box;
-  pointer-events: none;
-  border-radius: 8px;
-  background: #fffdf8;
-}
-.iw-pad .iw-popup .iw-sample {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--iw-edge);
-}
-.iw-pad .iw-popup .iw-nib {
-  width: 42px;
-  height: 20px;
-  flex-shrink: 0;
-}
-.iw-pad .iw-palette button[aria-pressed="true"]::before,
-.iw-palette .iw-chosen {
-  outline: 2px solid white;
-  outline-offset: 1px;
-  box-shadow: 0 0 0 5px var(--iw-accent);
-}
-.iw-pad .iw-favourites button {
-  padding: 0 5px;
-  min-width: 34px;
-}
-.iw-pad .iw-favourites button:not(:first-child) {
-  background: var(--iw-surface);
-  border: 1px solid var(--iw-edge);
-}
-.iw-pad .iw-favourites button:not(:first-child)::after {
-  width: 70%;
-  height: 6px;
-}
-.iw-dock-bottom .iw-head {
-  order: 1;
-}
-.iw-dock-bottom .iw-status {
-  order: -1;
-}
-.iw-dock-bottom .iw-popup {
-  top: auto;
-  bottom: calc(100% + 6px);
-}
-.iw-dock-bottom .iw-selection {
-  top: 6px;
-  bottom: auto;
-}
-.iw-dock-bottom .iw-regions {
-  top: 60px;
-  bottom: auto;
-  max-height: calc(100% - 180px);
-}
-@container inkweave (max-width: 990px) {
-  .iw-head {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .iw-strip {
-    grid-row: 2;
-    grid-column: 1/-1;
-    justify-self: center;
-  }
-  .iw-regions {
-    top: 116px;
-  }
-}
-@container inkweave (max-width:480px) {
-  .iw-pad .iw-popup {
-    --iw-tap: 36px;
-  }
-  .iw-pad .iw-kinds button {
-    padding: 0 4px;
-  }
-  .iw-pad .iw-popup .iw-sample {
-    max-height: 54px;
-  }
-}
-.iw-pad .iw-jump {
-  float: right;
-  max-width: 48%;
-  margin: 0 0 6px 6px;
-}
-.iw-message p {
-  clear: both;
-}
-.iw-pad .modal-content .iw-add-page {
-  align-self: center;
-  color: var(--text-accent, var(--iw-accent));
-  border: 1px solid var(--iw-edge);
-  background: var(--iw-surface);
-}
-.iw-inline .iw-selection {
-  bottom: 56px;
-}
-.iw-inline .iw-dock-bottom .iw-selection {
-  bottom: auto;
-}
-.iw-inline .iw-add-page {
-  order: 2;
+.theme-dark .iw-editor,
+.theme-dark .iw-read-pages {
+  --iw-shadow: rgba(0, 0, 0, 0.55);
+  --iw-desk: var(--background-secondary, #1b1b1d);
+  --iw-paper: var(--background-primary, #262628);
+  --iw-pattern: var(--background-modifier-border, rgba(255, 255, 255, 0.14));
+  --iw-ink: var(--text-normal, #e6e6e6);
+  --iw-bar: var(--background-primary, #262628);
+  --iw-text: var(--text-normal, #e6e6e6);
+  --iw-muted: var(--text-muted, #a0a0a0);
+  --iw-hover: var(--background-modifier-hover, rgba(255, 255, 255, 0.08));
+  --iw-border: var(--background-modifier-border, rgba(255, 255, 255, 0.14));
+  /* Paper colours keep their hue but darken, so white ink still reads. */
+  --iw-tint-cream: #2c2820;
+  --iw-tint-mint: #1f2b24;
+  --iw-tint-sky: #1f2631;
+  --iw-tint-rose: #2e2327;
+  --iw-tint-slate: #25282d;
 }
 
-/* Obsidian owns note typography, width, margins and scrolling. */
-:is(.markdown-source-view, .markdown-preview-view):is(
-  .iw-note-grid,
-  .iw-note-dots,
-  .iw-note-ruled
-) {
-  --iw-line: color-mix(in srgb, var(--text-normal, #34495e) 13%, transparent);
-  --iw-line-y: linear-gradient(to bottom, var(--iw-line) 1px, transparent 1px);
-  background-image: var(--iw-line-y);
-  background-size: 1.6em 1.6em;
-  background-attachment: local;
-}
-:is(.markdown-source-view, .markdown-preview-view).iw-note-grid {
-  background-image:
-    var(--iw-line-y),
-    linear-gradient(to right, var(--iw-line) 1px, transparent 1px);
-}
-:is(.markdown-source-view, .markdown-preview-view).iw-note-dots {
-  background-image: radial-gradient(
-    circle,
-    var(--iw-line) 1.2px,
-    transparent 1.3px
-  );
-}
-.iw-inline:has(.iw-sheet[data-paper="default"]) {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-}
-.iw-inline .iw-title {
-  visibility: hidden;
-}
-.iw-inline .modal-content {
-  padding-inline: 0;
-}
-.iw-inline .iw-sheet[data-paper="default"] {
-  box-shadow: none;
-}
-.theme-dark .iw-sheet[data-paper="default"] canvas {
-  filter: invert(1) hue-rotate(180deg);
-}
+/* --- layout and docking ------------------------------------------------------ */
 
-.iw-launchers {
-  display: flex;
-  position: absolute;
-  right: 16px;
-  bottom: calc(60px + env(safe-area-inset-bottom, 0px));
-  max-width: calc(100% - 24px);
-  gap: 5px;
-  z-index: 5;
-}
-.iw-launchers button.iw-write {
-  position: static;
-  padding: 0 12px;
-  font-size: 14px;
-}
-:has(> .view-content > .iw-editor) > .iw-launchers,
-.iw-editor ~ .iw-launchers {
-  display: none;
-}
-.iw-editor {
-  position: absolute;
-  inset: 0;
+.iw-main {
+  position: relative;
   display: flex;
   flex-direction: column;
-  z-index: 8;
-  background: transparent;
-  user-select: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
 }
-.iw-penbar,
-.iw-editor-status {
+.iw-body {
+  position: relative;
   display: flex;
-  align-self: center;
-  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* [page bar] over [tools + pages]; the tools dock on any side of the pages. */
+.iw-work {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+.iw-editor[data-dock="bottom"] > .iw-work {
+  flex-direction: column-reverse;
+}
+.iw-editor[data-dock="left"] > .iw-work {
+  flex-direction: row;
+}
+.iw-editor[data-dock="right"] > .iw-work {
+  flex-direction: row-reverse;
+}
+
+/* --- page bar ----------------------------------------------------------------- */
+/* Samsung Notes' header: the theme's own colours, the page count on the left,
+   page actions on the right, apart from the dark ink strip. */
+.iw-pagebar {
+  display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 4px;
-  border: 1px solid var(--background-modifier-border, #abb);
-  background: var(--background-primary, #fff);
-  color: var(--text-normal, #233);
-  padding: 4px;
-  border-radius: 14px;
-  box-shadow: 0 3px 12px #0b293619;
+  min-height: 40px;
+  padding: 2px 8px 2px 14px;
+  background: var(--iw-bar);
+  color: var(--iw-text);
+  border-bottom: 1px solid var(--iw-border);
+  flex: 0 0 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.iw-editor-status {
-  font-size: 13px;
-  margin-bottom: 8px;
-  padding: 6px 12px;
-}
-.iw-penbar button {
-  min-height: 42px;
-  min-width: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  border: none;
-  border-radius: 10px;
-  box-shadow: none;
-  font-size: 14px;
-}
-.iw-penbar button[hidden] {
+.iw-pagebar::-webkit-scrollbar {
   display: none;
 }
-.iw-penbar button:hover {
-  outline: 2px solid #19bda6;
+.iw-pagebar .iw-group + .iw-group::before {
+  background: var(--iw-border);
 }
-.iw-penbar button[aria-pressed="true"] {
-  background: #006c64;
-  color: white;
+.iw-counter {
+  flex: 0 0 auto;
+  min-width: 44px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--iw-hover);
+  color: var(--iw-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
-.iw-editor .iw-ink-space canvas {
-  min-height: 0;
-  width: 100%;
-  flex: 1;
-  touch-action: none;
-  cursor: crosshair;
-  -webkit-touch-callout: none;
+.iw-spacer {
+  flex: 1 1 auto;
 }
-.theme-dark .iw-editor .iw-ink-space canvas,
-.theme-dark img[src*="iw-ink-"] {
-  filter: invert(1) hue-rotate(180deg);
+.iw-counter.is-pulse,
+.iw-pagebar .iw-btn.is-pulse {
+  animation: iw-pulse 0.7s ease-out;
 }
-.iw-ink-space {
-  position: relative;
-  min-height: 0;
-  flex: 1;
+@keyframes iw-pulse {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.18); background: var(--iw-accent); color: var(--text-on-accent, #ffffff); }
+  100% { transform: scale(1); }
 }
-.iw-ink-space canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
+@media (prefers-reduced-motion: reduce) {
+  .iw-counter.is-pulse,
+  .iw-pagebar .iw-btn.is-pulse {
+    animation: none;
+  }
 }
-.iw-ink-space .iw-bounded {
-  outline: 1px dashed var(--text-muted, #678);
-}
-
-/* A movable palette over the native editor. The rest of the overlay
-   remains transparent to ink gestures. */
-.iw-editor .iw-floating {
-  position: absolute;
-  inset: 0;
-  z-index: 7;
-  pointer-events: none;
-  background: transparent;
-}
-.iw-floating .modal-content {
-  pointer-events: none;
-  padding: 0;
-}
-.iw-floating .iw-head,
-.iw-floating .iw-tour {
-  pointer-events: auto;
-}
-.iw-floating .iw-head {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  width: max-content;
-  max-width: calc(100% - 8px);
-  gap: 3px;
-  align-items: center;
-}
-.iw-floating .iw-strip,
-.iw-floating .iw-selection {
-  max-width: 100%;
-  box-sizing: border-box;
-  flex-wrap: wrap;
-  justify-content: center;
-  box-shadow:
-    0 5px 18px #0002,
-    0 1px 4px #0001;
-}
-.iw-floating .modal-content .iw-head .iw-selection {
-  position: static;
-  transform: none;
-}
-.iw-floating .iw-head.iw-up .iw-popup {
-  top: auto;
-  bottom: calc(100% + 6px);
-}
-.iw-floating .modal-content button.iw-grip {
+/* --- moving the bars ------------------------------------------------------- */
+/* The dotted grip at the start of each bar: drag it to dock or float the bar. */
+.iw-editor .iw-btn.iw-grip {
   cursor: grab;
   touch-action: none;
-  background: var(--background-secondary, #edf1f3);
-  color: var(--text-muted, #43545b);
+  opacity: 0.7;
+  min-width: 28px;
+  width: 28px;
 }
-.iw-floating .modal-content button.iw-grip:active {
+.iw-editor .iw-btn.iw-grip:hover,
+.iw-editor .iw-btn.iw-grip:focus-visible {
+  opacity: 1;
+}
+.iw-editor.is-moving-bar,
+.iw-editor.is-moving-bar .iw-btn.iw-grip {
   cursor: grabbing;
 }
-.iw-floating .modal-content button[aria-expanded="true"] {
-  box-shadow: inset 0 0 0 2px var(--iw-accent);
+/* Floating: lifted over the pages wherever it was let go (left/top set inline). */
+.iw-editor[data-dock="float"] > .iw-work > .iw-toolbar {
+  position: absolute;
+  z-index: 18;
+  max-width: calc(100% - 16px);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
 }
-.iw-editor .iw-floating .iw-popup canvas {
-  filter: none;
-  flex: none;
-  cursor: inherit;
+.iw-editor.is-moving-bar > .iw-work > .iw-toolbar {
+  outline: 2px solid var(--iw-accent);
+  outline-offset: 2px;
 }
-@container inkweave (max-width:600px) {
-  .iw-floating .iw-strip {
-    gap: 2px;
-  }
-  .iw-floating .modal-content .iw-strip button {
-    min-width: 36px;
-    padding: 0 6px;
-  }
+/* The page bar below the pages: the editor stacks bottom-up. */
+.iw-editor[data-pagebar="bottom"] {
+  flex-direction: column-reverse;
 }
-.iw-pad .modal-content button.iw-dock {
-  touch-action: none;
-  cursor: ns-resize;
+.iw-editor[data-pagebar="bottom"] > .iw-pagebar {
+  border-bottom: 0;
+  border-top: 1px solid var(--iw-border);
 }
-.iw-transcribe {
+
+.iw-editor[data-dock="left"] .iw-toolbar,
+.iw-editor[data-dock="right"] .iw-toolbar {
+  flex-direction: column;
+  justify-content: safe center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 8px 4px;
+}
+.iw-editor[data-dock="left"] .iw-group,
+.iw-editor[data-dock="right"] .iw-group {
+  flex-direction: column;
+}
+.iw-editor[data-dock="left"] .iw-group + .iw-group::before,
+.iw-editor[data-dock="right"] .iw-group + .iw-group::before {
+  width: 20px;
+  height: 1px;
+  margin: 4px 0 6px;
+}
+
+.iw-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
-.iw-transcribe .iw-ink-space {
+
+.iw-tip {
   position: absolute;
-  inset: 0;
-}
-.iw-transcribe .iw-ink-space canvas {
-  height: 100%;
-  width: 100%;
-}
-.iw-review {
-  position: absolute;
-  bottom: max(10px, env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(720px, calc(100% - 20px));
-  box-sizing: border-box;
-  padding: 8px;
-  border-radius: 16px;
-  border: 1px solid var(--background-modifier-border, #bcc);
-  color: var(--text-normal, #1d3034);
-  background: var(--background-primary, #fff);
-  box-shadow: 0 3px 18px #00282926;
-  container-type: inline-size;
-}
-.iw-feedback {
-  font-size: 13px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 240px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #000000;
+  color: var(--iw-chrome-text);
+  font-size: 12px;
   line-height: 1.35;
-  color: var(--text-muted, #456);
-  margin: 0 6px 6px;
-  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
 }
-.iw-confirm {
+.iw-tip[hidden] {
+  display: none;
+}
+.iw-tip span {
+  opacity: 0.85;
+}
+
+/* --- toolbar ---------------------------------------------------------------- */
+/* Samsung Notes keeps its tools on a slim dark strip and in dark cards in
+   every theme, so ink colours read the same on both. The page keeps the
+   theme's colours. */
+
+.iw-toolbar {
   display: flex;
   align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.iw-confirm textarea {
-  flex: 1;
-  min-width: 90px;
-  height: 46px;
-  min-height: 44px;
-  max-height: 22vh;
-  resize: vertical;
-  font: inherit;
-  font-size: 16px;
-  padding: 10px;
-  border-radius: 10px;
-  color: inherit;
-  background: var(--background-secondary, #f1f5f5);
-  border: 1px solid var(--background-modifier-border, #cdd);
-  user-select: text;
-  touch-action: pan-y;
-}
-.iw-confirm button {
-  display: flex;
-  align-items: center;
+  justify-content: safe center;
   gap: 4px;
-  justify-content: center;
+  min-height: 44px;
+  padding: 4px 10px;
+  background: var(--iw-chrome);
+  color: var(--iw-chrome-text);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 0 0 auto;
+}
+.iw-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.iw-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+.iw-group + .iw-group::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 1px;
+  height: 20px;
+  margin: 0 6px 0 2px;
+  background: var(--iw-chrome-line);
+}
+.iw-group[hidden],
+.iw-editor .iw-btn[hidden] {
+  display: none;
+}
+/* Status and the side-button signal float as small pills, out of the strip. */
+.iw-info {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 11;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.iw-info::before {
+  display: none;
+}
+.iw-info span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--iw-chrome);
+  color: var(--iw-chrome-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+.iw-info span:empty {
+  display: none;
+}
+.iw-offer {
+  max-width: min(360px, calc(100vw - 32px));
+  --iw-b-pad: 8px 14px;
   border: 0;
-  min-width: 40px;
-  min-height: 42px;
+  border-radius: 999px;
+  --iw-b-bg: var(--iw-switch);
+  color: #ffffff;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  --iw-b-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.iw-editor .iw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  height: 36px;
+  --iw-b-pad: 0 7px;
+  border: 0;
   border-radius: 10px;
-  padding: 6px 10px;
-  font-size: 14px;
+  --iw-b-bg: transparent;
   color: inherit;
-  background: var(--background-secondary, #eef4f4);
-  box-shadow: none;
+  --iw-b-shadow: none;
+  cursor: pointer;
+  font-size: 13px;
+  touch-action: manipulation;
 }
-.iw-confirm button.iw-primary {
-  background: #006c64;
-  color: white;
+.iw-editor .iw-btn:hover {
+  background: var(--iw-hover);
 }
-.iw-confirm button:disabled {
-  opacity: 0.52;
+.iw-toolbar .iw-btn:hover,
+.iw-panel .iw-btn:hover,
+.iw-selbar .iw-btn:hover {
+  background: var(--iw-chrome-hover);
 }
-.iw-confirm button:enabled:hover {
-  outline: 2px solid #18a592;
+.iw-editor .iw-btn:focus-visible,
+.iw-swatch:focus-visible,
+.iw-width:focus-visible,
+.iw-seg button:focus-visible,
+.iw-nib:focus-visible,
+.iw-lines button:focus-visible,
+.iw-dots button:focus-visible {
+  outline: 2px solid var(--iw-switch);
+  outline-offset: 1px;
 }
-.iw-confirm svg {
+.iw-editor .iw-btn.is-active {
+  background: var(--iw-chrome-active);
+}
+/* On the strip every button is round, and the tool in use sits on a grey
+   circle, as in Samsung Notes. */
+.iw-toolbar .iw-btn {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  --iw-b-pad: 0;
+  border-radius: 50%;
+}
+.iw-toolbar .iw-btn.is-active {
+  background: rgba(255, 255, 255, 0.24);
+}
+.iw-toolbar .iw-btn.is-on {
+  color: #7fb2ff;
+}
+.iw-editor .iw-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.iw-icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: 0 0 auto;
+}
+.iw-toolbar .iw-icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.6;
+}
+/* Path markers from icons.ts: solid parts, ink-coloured parts (the pen's
+   body, the highlighter), dashed loops and cut lines. */
+.iw-icon .iw-fill {
+  fill: currentColor;
+  stroke: none;
+}
+.iw-icon .iw-ink-fill {
+  fill: var(--tool-ink, currentColor);
+  stroke: none;
+}
+/* The laser pointer's light, red in every theme. */
+.iw-icon .iw-laser-beam {
+  fill: #ff3b30;
+  stroke: none;
+}
+.iw-icon .iw-laser-glow {
+  fill: #ff3b30;
+  stroke: none;
+  opacity: 0.32;
+}
+/* Nib glyphs are drawn finer than the line icons: they carry more detail. */
+.iw-icon.iw-glyph {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.4;
+}
+.iw-icon .iw-dashed {
+  stroke-dasharray: 2.2 2.4;
+}
+.iw-icon .iw-cut {
+  stroke: var(--iw-chrome);
+  stroke-width: 1.6;
+}
+
+.iw-swatch {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  margin: 0 2px;
+  --iw-b-pad: 0;
+  border-radius: 50%;
+  border: 0;
+  --iw-b-bg: var(--swatch);
+  --iw-b-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.iw-swatch.is-active {
+  --iw-b-shadow: 0 0 0 2px var(--iw-chrome), 0 0 0 3.5px var(--iw-chrome-text);
+}
+/* "Ink colour" follows the theme: half dark, half light, so it never looks
+   like a second black next to the real one. */
+.iw-swatch.is-auto {
+  --iw-b-bg: linear-gradient(135deg, #1e1e1e 50%, #f1f3f5 50%);
+}
+/* Samsung's strip shows plain colour dots; the one in use has a ring. */
+.iw-toolbar .iw-swatch {
+  width: 24px;
+  height: 24px;
+  margin: 0 6px;
+  --iw-b-shadow: none;
+}
+.iw-toolbar .iw-swatch.is-active {
+  box-shadow: 0 0 0 2px var(--iw-chrome), 0 0 0 3.5px rgba(255, 255, 255, 0.85);
+}
+/* In the cards the chosen colour shows a tick, as in Samsung's palette. */
+.iw-panel .iw-swatch.is-active {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.iw-panel .iw-swatch.is-active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 6px;
+  height: 11px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8));
+}
+/* The size: one rounded line as thick as the pen, as on Samsung's strip. */
+.iw-width {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 38px;
+  margin: 0 4px;
+  --iw-b-pad: 0;
+  border: 0;
+  border-radius: 19px;
+  --iw-b-bg: transparent;
+  --iw-b-shadow: none;
+  cursor: pointer;
+}
+.iw-width:hover {
+  --iw-b-bg: var(--iw-chrome-hover);
+}
+.iw-width-bar {
+  display: block;
+  width: 30px;
+  border-radius: 6px;
+  background: var(--iw-chrome-text);
+}
+
+.iw-signal.is-on {
+  color: #ffffff;
+  background: #e5484d;
+  font-weight: 600;
+}
+
+/* --- panels ------------------------------------------------------------------ */
+
+.iw-panel {
+  position: absolute;
+  z-index: 20;
+  width: 300px;
+  max-width: calc(100% - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 14px 14px;
+  border-radius: 18px;
+  background: var(--iw-card);
+  color: var(--iw-chrome-text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  scrollbar-width: thin;
+}
+.iw-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 -6px 2px 0;
+}
+.iw-panel-title {
+  flex: 1 1 auto;
+  font-weight: 600;
+  font-size: 14px;
+}
+.iw-panel-head .iw-btn {
+  min-width: 32px;
+  height: 32px;
+  --iw-b-pad: 0 6px;
+  color: var(--iw-chrome-muted);
+}
+.iw-panel-head .iw-icon {
+  width: 20px;
+  height: 20px;
+}
+/* Pen cards have no title: icons at the ends, as in Samsung's pen card. */
+.iw-panel-head.is-quiet {
+  margin: 0 -6px 0 -6px;
+}
+.iw-panel-head .iw-btn.is-on {
+  color: #ff9f1c;
+}
+.iw-panel-head .iw-btn.is-on .iw-icon {
+  fill: currentColor;
+}
+.iw-editor .iw-btn.iw-close {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--iw-chrome-text);
+}
+.iw-btn.iw-close .iw-icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
+}
+.iw-section {
+  margin: 12px 0 4px;
+  color: var(--iw-chrome-muted);
+  font-size: 12px;
+}
+/* The dotted rule Samsung draws above "Erase all handwriting". */
+.iw-panel hr.iw-dotted {
+  margin: 10px 0 4px;
+  border: 0;
+  border-top: 2px dotted var(--iw-chrome-muted);
+  opacity: 0.5;
+}
+/* Samsung's option lists: a radio, the label, an icon at the end; the
+   chosen row sits on a lighter band. */
+.iw-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px -6px;
+}
+.iw-radios button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  --iw-b-pad: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  --iw-b-bg: transparent;
+  --iw-b-shadow: none;
+  color: var(--iw-chrome-text);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-radios button:hover {
+  background: var(--iw-chrome-hover);
+}
+.iw-radios button.is-active {
+  background: rgba(255, 255, 255, 0.1);
+}
+.iw-radios button:focus-visible {
+  outline: 2px solid var(--iw-switch);
+}
+.iw-radio-dot {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #8a8a92;
+}
+.iw-radios button.is-active .iw-radio-dot {
+  border: 6px solid var(--iw-switch);
+  background: #ffffff;
+}
+.iw-radio-text {
+  flex: 1 1 auto;
+}
+.iw-radios .iw-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--iw-chrome-muted);
+}
+.iw-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.iw-row-label {
+  color: var(--iw-chrome-muted);
+}
+
+/* Slider, as in Samsung's pen panel: minus, a thin track with a small round
+   thumb, the value beside it, plus. Selectors are specific enough to beat
+   Obsidian's own range styling, which on tablets lifted the thumb off the
+   track and made it huge. */
+.iw-slider {
+  gap: 4px;
+  margin: 6px 0;
+}
+.iw-editor .iw-btn.iw-step {
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--iw-chrome-text);
+}
+.iw-editor .iw-btn.iw-step .iw-icon {
   width: 16px;
   height: 16px;
 }
-.iw-confirm [hidden] {
-  display: none;
+.iw-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 28px;
+  --pct: 0;
 }
-.iw-confirm textarea {
-  height: auto;
-  line-height: 1.4;
-}
-.iw-alternatives:not(:empty) {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  margin-top: 5px;
-}
-.iw-alternatives button {
-  font-size: 18px;
-  min-width: 42px;
-  min-height: 38px;
-}
-@container (max-width: 595px) {
-  .iw-confirm textarea {
-    flex-basis: 100%;
-    order: -1;
-  }
-  .iw-confirm button {
-    flex: 1 0 auto;
-    padding-inline: 5px;
-    font-size: 13px;
-  }
-  .iw-confirm button svg:not(:only-child) {
-    display: none;
-  }
-}
-.iw-quick {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  padding-inline: 4px;
-  border-inline: 1px solid var(--iw-edge);
-}
-.iw-floating .modal-content .iw-quick button {
-  min-width: 36px;
+.iw-editor .iw-track input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 28px;
+  margin: 0;
   padding: 0;
+  border: 0;
+  box-shadow: none;
+  border-radius: 999px;
+  /* A 6px track, filled up to the thumb. */
+  background:
+    linear-gradient(var(--iw-switch), var(--iw-switch)) 0 50% / calc(var(--pct) * 100%) 6px no-repeat,
+    linear-gradient(#4a4a50, #4a4a50) 0 50% / 100% 6px no-repeat;
+  cursor: pointer;
 }
-.iw-quick button::before {
-  content: "";
-  display: block;
-  width: var(--iw-quick-width);
-  height: var(--iw-quick-width);
-  border-radius: 50%;
-  background: var(--iw-quick-color);
-  box-shadow: 0 0 0 1px #81999b66;
-}
-.iw-floating .modal-content .iw-quick button[aria-pressed="true"]:enabled {
+.iw-editor .iw-track input[type="range"]::-webkit-slider-runnable-track {
+  height: 28px;
+  border: 0;
+  box-shadow: none;
   background: transparent;
 }
-.iw-quick button[aria-pressed="true"]::before {
-  outline: 2px solid var(--iw-quick-color);
+.iw-editor .iw-track input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 5px;
+  /* Obsidian 1.15 lifts every thumb (position: relative; top: --slider-thumb-y) and shrinks it while pressed. */
+  position: static;
+  top: auto;
+  opacity: 1;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  transform: none;
+}
+.iw-editor .iw-track input[type="range"]::-moz-range-track {
+  background: transparent;
+  border: 0;
+}
+.iw-editor .iw-track input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.iw-value {
+  flex: 0 0 auto;
+  min-width: 30px;
+  color: var(--iw-chrome-text);
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* Opacity: the colour fading in over a checkerboard; the thumb wears the colour. */
+.iw-editor .iw-opacity input[type="range"] {
+  background:
+    linear-gradient(to right, transparent, var(--swatch, #ffffff)) 0 50% / 100% 8px no-repeat,
+    repeating-conic-gradient(#8a8a90 0 25%, #5a5a60 0 50%) 0 50% / 8px 8px;
+  background-clip: content-box;
+  padding: 10px 0;
+  height: 28px;
+  box-sizing: border-box;
+}
+.iw-editor .iw-opacity input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+}
+.iw-editor .iw-opacity input[type="range"]::-webkit-slider-thumb {
+  margin-top: -5px;
+  background: var(--swatch, #ffffff);
+  border: 2px solid #ffffff;
+}
+.iw-editor .iw-opacity input[type="range"]::-moz-range-thumb {
+  background: var(--swatch, #ffffff);
+  border: 2px solid #ffffff;
+}
+
+.iw-seg {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.iw-seg button {
+  min-height: 28px;
+  --iw-b-pad: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  --iw-b-bg: transparent;
+  --iw-b-shadow: none;
+  color: var(--iw-chrome-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.iw-seg button.is-active {
+  background: var(--iw-chrome-active);
+}
+/* A choice too wide to sit beside its label drops below it, then wraps, rather than spilling out of the card. */
+.iw-row.iw-choice {
+  flex-wrap: wrap;
+}
+.iw-row.iw-choice .iw-seg {
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+.iw-help {
+  margin: 8px 0 4px;
+  color: var(--iw-chrome-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Switches. */
+.iw-toggle {
+  cursor: pointer;
+}
+.iw-toggle .iw-row-label {
+  display: flex;
+  flex-direction: column;
+  color: var(--iw-chrome-text);
+}
+.iw-toggle small {
+  color: var(--iw-chrome-muted);
+  font-size: 11px;
+}
+.iw-toggle input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border-radius: 999px;
+  background: #4a4a50;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.iw-toggle input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.15s;
+}
+.iw-toggle input:checked {
+  background: var(--iw-switch);
+}
+.iw-toggle input:checked::after {
+  transform: translateX(16px);
+}
+.iw-toggle input:focus-visible {
+  outline: 2px solid var(--iw-switch);
+  outline-offset: 2px;
+}
+.iw-wrap {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.iw-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+/* Upright pens; the chosen one stands taller. */
+/* The pens stand in a slightly darker case that runs to the card's edges. */
+.iw-nibs {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  height: 112px;
+  margin: 0 -14px 8px;
+  padding: 0 10px;
+  overflow: hidden;
+  background: linear-gradient(#2a2a2d, #232326);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.iw-nib {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 48px;
+  height: 112px;
+  --iw-b-pad: 0;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  --iw-b-bg: transparent;
+  --iw-b-shadow: none;
+  cursor: pointer;
+}
+.iw-pen-art {
+  width: 34px;
+  height: 102px;
+  transform: translateY(26px);
+  transition: transform 0.15s ease-out;
+}
+.iw-nib.is-active .iw-pen-art {
+  transform: translateY(8px);
+}
+/* The chosen pen's sample stroke, in a small dark bubble above it. */
+.iw-preview {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 44px;
+  height: 28px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: #3a3a3e;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.iw-preview svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.iw-nib:hover:not(.is-active) .iw-pen-art {
+  transform: translateY(17px);
+}
+.iw-art-barrel {
+  fill: #3d3d42;
+}
+.iw-art-shine {
+  fill: rgba(255, 255, 255, 0.14);
+}
+.iw-art-metal {
+  fill: #9a9aa2;
+}
+.iw-art-wood {
+  fill: #e6c595;
+}
+.iw-art-cap {
+  fill: #55555c;
+}
+.iw-art-ink {
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 0.6;
+}
+
+/* Solid, dashed, dotted as pills. */
+.iw-lines {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+.iw-lines button {
+  flex: 1 1 0;
+  height: 28px;
+  --iw-b-pad: 0;
+  border: 0;
+  border-radius: 999px;
+  --iw-b-bg: rgba(255, 255, 255, 0.06);
+  --iw-b-shadow: none;
+  cursor: pointer;
+}
+.iw-lines button.is-active {
+  background: var(--iw-chrome-active);
+}
+.iw-lines .iw-icon {
+  width: 22px;
+  height: 22px;
+  stroke: var(--iw-chrome-text);
+}
+.iw-lines button {
+  height: 34px;
+}
+.iw-lines svg:not(.iw-icon) {
+  width: 32px;
+  height: 8px;
+  stroke: var(--iw-chrome-text);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.iw-colours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+.iw-colours .iw-swatch {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+/* Eyedropper and palette sit in dark circles at the end of the colours. */
+.iw-editor .iw-btn.iw-mini {
+  min-width: 26px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  background: #18181a;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  color: var(--iw-chrome-text);
+}
+.iw-btn.iw-mini .iw-icon {
+  width: 17px;
+  height: 17px;
+}
+.iw-custom {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  --iw-b-bg:
+    radial-gradient(circle at 30% 36%, #ff6b6b 2px, transparent 2.5px),
+    radial-gradient(circle at 50% 36%, #ffd43b 2px, transparent 2.5px),
+    radial-gradient(circle at 70% 36%, #51cf66 2px, transparent 2.5px),
+    radial-gradient(circle at 30% 64%, #22b8cf 2px, transparent 2.5px),
+    radial-gradient(circle at 50% 64%, #4c6ef5 2px, transparent 2.5px),
+    radial-gradient(circle at 70% 64%, #cc5de8 2px, transparent 2.5px),
+    #18181a;
+  --iw-b-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.iw-custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.iw-custom:focus-within {
+  outline: 2px solid var(--iw-switch);
+  outline-offset: 1px;
+}
+/* The pen card's colours: pages side by side in a strip that swipes and
+   snaps a page at a time; the eyedropper and palette stay put on the right. */
+.iw-palette-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+.iw-palette-pages {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  cursor: grab;
+}
+.iw-palette-pages::-webkit-scrollbar {
+  display: none;
+}
+.iw-palette-pages.is-swiping {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+.iw-palette-pages > .iw-palette-page {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  /* A fling turns one page, as Samsung's palette does. */
+  scroll-snap-stop: always;
+  margin: 0;
+  padding: 3px 2px;
+  box-sizing: border-box;
+  align-content: flex-start;
+}
+.iw-palette-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 3px;
+}
+.iw-palette-tools .iw-custom {
+  --iw-b-pad: 0;
+  border: 0;
+}
+
+/* Custom colour: a saturation and brightness square over the hue, a hue
+   strip, and the hex code. Rings show where you are; both follow a drag. */
+.iw-spectrum {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 10px 0 4px;
+}
+.iw-sv {
+  position: relative;
+  height: 150px;
+  border-radius: 12px;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--hue, red));
+  touch-action: none;
+  cursor: crosshair;
+}
+.iw-sv-ring,
+.iw-hue-knob {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #fff, 0 1px 6px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.iw-sv.is-dragging .iw-sv-ring,
+.iw-hue.is-dragging .iw-hue-knob {
+  width: 28px;
+  height: 28px;
+}
+.iw-hue {
+  position: relative;
+  height: 18px;
+  margin: 0 11px;
+  border-radius: 9px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  touch-action: none;
+  cursor: pointer;
+}
+.iw-hue-knob {
+  top: 50%;
+}
+.iw-sv:focus-visible,
+.iw-hue:focus-visible {
+  outline: 2px solid var(--iw-switch);
   outline-offset: 3px;
 }
-@container inkweave (max-width:700px) {
-  .iw-quick {
+.iw-spectrum-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.iw-spectrum-compare {
+  display: flex;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.iw-spectrum-compare span {
+  width: 30px;
+  height: 30px;
+}
+.iw-hex {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #18181a;
+  color: var(--iw-chrome-text);
+  font: 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: lowercase;
+}
+.iw-hex.is-invalid {
+  border-color: #ff6b6b;
+}
+.iw-spectrum-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.iw-dots {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.iw-dots button {
+  width: 16px;
+  height: 16px;
+  --iw-b-pad: 0;
+  border: 0;
+  border-radius: 50%;
+  --iw-b-bg: radial-gradient(circle, #5e5e64 3px, transparent 3.5px);
+  --iw-b-shadow: none;
+  cursor: pointer;
+}
+.iw-dots button.is-active {
+  background: radial-gradient(circle, var(--iw-chrome-text) 3px, transparent 3.5px);
+}
+/* The recent-colours page is a small clock, not a dot. */
+.iw-dots button.iw-recent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  color: #6a6a70;
+}
+.iw-dots button.iw-recent.is-active {
+  color: var(--iw-chrome-text);
+}
+.iw-dots .iw-icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+}
+.iw-tint {
+  --iw-b-shadow: inset 0 0 0 1px var(--iw-pattern);
+}
+.iw-favs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0;
+}
+.iw-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: none;
+  cursor: pointer;
+}
+.iw-chip canvas {
+  width: 34px;
+  height: 22px;
+}
+.iw-chip.is-active {
+  border-color: var(--iw-switch);
+  box-shadow: 0 0 0 1px var(--iw-switch);
+}
+.iw-editor .iw-btn.iw-wide {
+  width: 100%;
+  justify-content: flex-start;
+  margin-top: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.iw-editor .iw-btn.iw-danger {
+  color: #ff6b6b;
+}
+.iw-editor .iw-btn.iw-primary {
+  background: var(--iw-accent);
+  color: var(--text-on-accent, #ffffff);
+}
+.iw-quick .iw-chip {
+  padding: 2px;
+}
+.iw-editor .iw-btn.iw-text-btn {
+  width: auto;
+  min-width: 0;
+  --iw-b-pad: 6px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.iw-editor .iw-btn.iw-text-btn:not(.iw-primary) {
+  --iw-b-bg: rgba(255, 255, 255, 0.08);
+}
+
+/* --- pages sidebar -------------------------------------------------------------- */
+
+.iw-pages {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: 200px;
+  padding: 8px;
+  border-right: 1px solid var(--iw-border);
+  background: var(--iw-bar);
+  overflow: hidden;
+}
+.iw-pages[hidden] {
+  display: none;
+}
+.iw-pages-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.iw-pages-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.iw-pages-head .iw-seg {
+  background: var(--iw-hover);
+}
+.iw-pages-head .iw-seg button {
+  color: var(--iw-text);
+}
+.iw-pages-head .iw-seg button.is-active {
+  background: var(--iw-bar);
+  box-shadow: 0 1px 3px var(--iw-shadow);
+}
+.iw-pages .iw-help {
+  color: var(--iw-muted);
+}
+.iw-toc {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  margin: 1px 0;
+  --iw-b-pad: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  --iw-b-bg: transparent;
+  --iw-b-shadow: none;
+  color: var(--iw-text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-toc:hover {
+  --iw-b-bg: var(--iw-hover);
+}
+.iw-toc.is-current {
+  --iw-b-bg: color-mix(in srgb, var(--iw-accent) 14%, transparent);
+  font-weight: 600;
+}
+.iw-toc-page {
+  color: var(--iw-muted);
+  font-variant-numeric: tabular-nums;
+}
+.iw-page-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 8px 0;
+  padding: 4px;
+  border-radius: 8px;
+}
+.iw-page-item.is-current {
+  background: color-mix(in srgb, var(--iw-accent) 12%, transparent);
+}
+.iw-thumb {
+  position: relative;
+  /* Obsidian fixes every button's height (--input-height, 44px on tablets);
+     the canvas would spill over the page's delete and move buttons. */
+  height: auto;
+  --iw-b-pad: 0;
+  border: 1px solid var(--iw-border);
+  border-radius: 4px;
+  --iw-b-bg: transparent;
+  --iw-b-shadow: 0 1px 3px var(--iw-shadow);
+  cursor: pointer;
+  line-height: 0;
+}
+/* Under each thumbnail: its number and its ⋮ menu (Notability's ⋯). */
+.iw-page-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 114px;
+  margin-top: 2px;
+  padding-left: 4px;
+}
+.iw-page-no {
+  color: var(--iw-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.iw-page-item.is-current .iw-page-no {
+  color: var(--iw-text);
+  font-weight: 600;
+}
+.iw-pages .iw-page-more {
+  flex-shrink: 0;
+  min-width: 30px;
+  height: 30px;
+  --iw-b-pad: 0;
+  --iw-b-bg: transparent;
+  --iw-b-shadow: none;
+  border-radius: 8px;
+  color: var(--iw-muted);
+}
+.iw-pages .iw-page-more[aria-expanded="true"] {
+  --iw-b-bg: var(--iw-hover);
+  color: var(--iw-text);
+}
+.iw-page-more .iw-icon {
+  width: 18px;
+  height: 18px;
+}
+/* The menu opens in place under its thumbnail, so the list scrolls it along. */
+.iw-page-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(100% - 8px);
+  margin-top: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--iw-card);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.iw-editor .iw-page-menu .iw-btn.iw-menu {
+  height: 38px;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.iw-page-menu .iw-btn.iw-menu .iw-icon {
+  width: 18px;
+  height: 18px;
+}
+.iw-editor .iw-page-menu .iw-btn.iw-menu.iw-danger {
+  color: #ff6b6b;
+}
+.iw-editor .iw-page-menu .iw-btn:hover {
+  background: var(--iw-chrome-hover);
+}
+.iw-page-menu .iw-btn:disabled {
+  opacity: 0.4;
+}
+/* Fingers need bigger targets than a mouse: about 44px. */
+@media (pointer: coarse) {
+  .iw-pages .iw-page-more {
+    min-width: 40px;
+    height: 40px;
+  }
+  .iw-editor .iw-page-menu .iw-btn.iw-menu {
+    height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .iw-pages {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 15;
+    box-shadow: 4px 0 18px rgba(0, 0, 0, 0.18);
+  }
+}
+
+/* --- stage --------------------------------------------------------------------- */
+
+.iw-stage-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  -ms-touch-action: none;
+}
+.iw-stage,
+.iw-layer {
+  position: absolute;
+  inset: 0;
+}
+.iw-layer {
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* Invisible, selectable text over the paper: on Android's WebView a stroke
+   made with the S Pen's button held arrives only as a text selection, and its
+   moving end is under the nib (button-drag.ts). Never seen, never announced. */
+.iw-pen-catch {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  font: 4px/5px monospace;
+  word-break: break-all;
+  white-space: normal;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  caret-color: transparent;
+}
+.iw-pen-catch::selection {
+  background: transparent;
+  color: transparent;
+}
+
+/* Typeset maths: DOM over the paper and under the ink, placed in page units
+   in one container that the view moves and scales. Taps pass through to the
+   page, where the lasso picks maths up like a picture. */
+.iw-maths {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.iw-math {
+  position: absolute;
+  overflow: visible;
+  color: var(--iw-ink, currentColor);
+}
+.iw-math-body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.iw-math-body .katex-display,
+.iw-math-body mjx-container[display="true"] {
+  margin: 0 !important;
+}
+
+.iw-selbar {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--iw-chrome);
+  color: var(--iw-chrome-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  max-width: calc(100% - 8px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* .iw-btn's min-width replaces flexbox's "no smaller than the content" floor:
+   without this, labelled buttons squash into each other in a narrow pane. */
+.iw-selbar > * {
+  flex-shrink: 0;
+}
+.iw-selbar[hidden] {
+  display: none;
+}
+.iw-selbar .iw-swatch {
+  width: 22px;
+  height: 22px;
+}
+
+.iw-stage-wrap.is-picking {
+  cursor: crosshair;
+}
+/* Pulling past the last page lifts the pages (rubber band) and opens a gap
+   holding Samsung's ring and arrow; letting go springs back. */
+.iw-stage {
+  transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.iw-stage-wrap.is-pulling .iw-stage {
+  transition: none;
+  transform: translateY(calc(var(--lift, 0) * -1px));
+}
+.iw-stage-wrap.is-pulling[data-direction="horizontal"] .iw-stage {
+  transform: translateX(calc(var(--lift, 0) * -1px));
+}
+.iw-pull {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform: translateX(-50%);
+  color: var(--iw-text);
+  font-size: 12px;
+  opacity: calc(0.35 + 0.65 * var(--pull, 0));
+  pointer-events: none;
+}
+/* Beside the nib when a button-held scrub goes still: how to carry on. */
+.iw-erase-more {
+  position: absolute;
+  z-index: 12;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--iw-bar);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  color: var(--iw-text);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.iw-erase-more[hidden] {
+  display: none;
+}
+.iw-pull-ring {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: scale(calc(0.7 + 0.3 * var(--pull, 0)));
+  transition: transform 0.15s ease-out;
+}
+.iw-pull-track {
+  stroke: var(--iw-border);
+}
+.iw-pull-fill {
+  stroke: var(--iw-accent);
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - 100 * var(--pull, 0));
+  transform: rotate(-90deg);
+  transform-origin: 16px 16px;
+}
+.iw-pull-arrow {
+  stroke: currentColor;
+}
+.iw-pull.is-ready .iw-pull-ring {
+  transform: scale(1.12);
+}
+.iw-pull.is-ready .iw-pull-arrow {
+  stroke: var(--iw-accent);
+}
+.iw-pull span {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--iw-bar);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .iw-stage,
+  .iw-pull-ring {
+    transition: none;
+  }
+}
+.iw-pull[data-direction="horizontal"] {
+  left: auto;
+  right: 14px;
+  bottom: 50%;
+  transform: none;
+}
+.iw-pull.is-ready span {
+  background: var(--iw-accent);
+  color: var(--text-on-accent, #ffffff);
+}
+.iw-pull[hidden] {
+  display: none;
+}
+
+.iw-dialog {
+  position: absolute;
+  z-index: 30;
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 16px));
+  padding: 12px;
+  border: 1px solid var(--iw-border);
+  border-radius: 12px;
+  background: var(--iw-bar);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+}
+.iw-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.iw-result {
+  width: 100%;
+  margin: 8px 0;
+  font-family: var(--font-monospace, monospace);
+  font-size: 13px;
+  resize: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.iw-rendered {
+  max-height: 40vh;
+  overflow: auto;
+  margin: 0 0 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--iw-hover);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.iw-dialog-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.iw-dialog-actions .iw-btn {
+  border: 1px solid var(--iw-border);
+}
+.iw-help.is-error {
+  color: var(--text-error, #c92a2a);
+}
+
+.iw-note {
+  flex: 0 0 auto;
+  max-height: 32%;
+  overflow-y: auto;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--iw-border);
+  background: var(--iw-bar);
+  font-size: 14px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.iw-note[hidden] {
+  display: none;
+}
+.iw-note summary {
+  cursor: pointer;
+  color: var(--iw-muted);
+  font-size: 12px;
+  padding: 4px 0;
+}
+
+.iw-banner {
+  padding: 8px 12px;
+  background: var(--background-modifier-error, #fde2e1);
+  color: var(--text-error, #8a1c1c);
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+.iw-banner[hidden] {
+  display: none;
+}
+
+/* --- Obsidian view ---------------------------------------------------------- */
+
+.workspace-leaf-content[data-type="inkweave-notebook"] .view-content {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* --- probe ---------------------------------------------------------------- */
+
+.iw-probe {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.iw-probe-title {
+  margin: 0;
+}
+.iw-probe-steps {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-muted, #6b6b6b);
+}
+.iw-probe-pad {
+  position: relative;
+  height: 260px;
+  border: 1px dashed var(--background-modifier-border, #bbb);
+  border-radius: 10px;
+  background: var(--background-primary-alt, #fafafa);
+  touch-action: none;
+}
+.iw-probe-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.iw-probe-live {
+  margin: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--background-secondary, #f2f2f2);
+  font-family: var(--font-monospace, monospace);
+  font-size: 12px;
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.iw-probe-table {
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.iw-probe-table th {
+  text-align: left;
+  font-weight: 500;
+  padding: 3px 10px 3px 0;
+  color: var(--text-muted, #6b6b6b);
+  vertical-align: top;
+}
+.iw-probe-table td {
+  padding: 3px 0;
+  word-break: break-word;
+}
+.iw-probe-actions {
+  display: flex;
+  gap: 8px;
+}
+/* Paper swatches are light, so their tick is dark. */
+.iw-panel .iw-tint.is-active::after {
+  border-color: #1c1c1e;
+  filter: none;
+}
+.iw-opacity .iw-value {
+  color: var(--swatch-text, #ffffff);
+  text-shadow: none;
+}
+/* Menu rows (Insert): big icon and label, as in Samsung's menus. */
+.iw-editor .iw-btn.iw-menu {
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  height: 46px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 15px;
+  color: var(--iw-chrome-text);
+}
+.iw-btn.iw-menu .iw-icon {
+  width: 22px;
+  height: 22px;
+}
+/* The recording pill: red, with the elapsed time. */
+.iw-offer.iw-rec {
+  --iw-b-bg: #e5484d;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- guide: animated lessons (src/engine/guide.ts) -------------------------- */
+/* Guide: animated lessons over the editor (src/engine/guide.ts).
+   The sheet is a dark card in both themes, like the app's panels; the demo
+   stage is paper with the theme's ink, so it matches the notebook. Buttons
+   tie or beat Obsidian's `.is-tablet button:not(.clickable-icon)` (0,2,1)
+   and set height, padding, background and shadow themselves. */
+
+.iw-guide {
+  --iw-guide-card: var(--iw-card, #2c2c2e);
+  --iw-guide-chrome: var(--iw-chrome, #1c1c1e);
+  --iw-guide-text: var(--iw-chrome-text, #f2f2f7);
+  --iw-guide-muted: var(--iw-chrome-muted, #a0a0a8);
+  --iw-guide-line: var(--iw-chrome-line, rgba(255, 255, 255, 0.14));
+  --iw-guide-accent: var(--iw-accent, #7c5cff);
+  --iw-guide-accent-text: color-mix(in srgb, var(--iw-guide-accent) 62%, #ffffff);
+  --iw-guide-paper: var(--iw-paper, #fffdf8);
+  --iw-guide-ink: var(--iw-ink, #1e1e1e);
+  --iw-guide-ink-muted: color-mix(in srgb, var(--iw-guide-ink) 58%, transparent);
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(28, 28, 32, 0.32);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(8px) saturate(1.1);
+  color: var(--iw-guide-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  outline: none;
+  animation: iw-guide-fade 200ms ease-out;
+}
+
+.theme-dark .iw-guide {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.iw-guide *,
+.iw-guide *::before,
+.iw-guide *::after {
+  box-sizing: border-box;
+}
+
+.iw-guide-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(1080px, 100%);
+  height: min(760px, 100%);
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--iw-guide-card);
+  box-shadow: 0 0 0 1px var(--iw-guide-line), 0 24px 70px rgba(0, 0, 0, 0.38);
+  animation: iw-guide-rise 340ms cubic-bezier(0.2, 0.9, 0.3, 1.04);
+}
+
+/* Header ----------------------------------------------------------------- */
+
+.iw-guide-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 14px 24px;
+}
+
+.iw-guide .iw-guide-eyebrow {
+  margin: 0;
+  color: var(--iw-guide-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.iw-guide .iw-guide-heading-title {
+  margin: 2px 0 0;
+  color: var(--iw-guide-text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.iw-guide button.iw-guide-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+  color: var(--iw-guide-text);
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.iw-guide button.iw-guide-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Lesson list --------------------------------------------------------------- */
+
+.iw-guide-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+}
+
+.iw-guide-nav {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 12px 16px 14px;
+  border-right: 1px solid var(--iw-guide-line);
+  scrollbar-width: thin;
+}
+
+.iw-guide button.iw-guide-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--iw-guide-muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 560;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms, color 150ms;
+}
+
+.iw-guide button.iw-guide-tab:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--iw-guide-text);
+}
+
+.iw-guide button.iw-guide-tab.is-active {
+  background: color-mix(in srgb, var(--iw-guide-accent) 22%, transparent);
+  color: var(--iw-guide-text);
+}
+
+.iw-guide-tab-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background 150ms, color 150ms;
+}
+
+.iw-guide-tab.is-active .iw-guide-tab-num {
+  background: var(--iw-guide-accent);
+  color: #ffffff;
+}
+
+/* Lesson ------------------------------------------------------------------- */
+
+.iw-guide-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.iw-guide-scroll {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 28px 12px;
+}
+
+/* The stage keeps its size while the demo plays: the SVG scales inside it. */
+.iw-guide-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 240px;
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--iw-guide-paper);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--iw-guide-ink) 12%, transparent) 1px, transparent 1.4px);
+  background-size: 16px 16px;
+  background-position: 8px 8px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.25);
+  color: var(--iw-guide-ink);
+}
+
+.iw-guide-svg {
+  position: absolute;
+  inset: 10px;
+  display: block;
+  width: calc(100% - 20px);
+  height: calc(100% - 20px);
+  overflow: visible;
+}
+
+.iw-guide-math {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--iw-guide-ink);
+  line-height: 1;
+}
+
+.iw-guide-copy {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: 12px 32px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.iw-guide-copy.is-entering {
+  animation: iw-guide-copy-in 320ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.iw-guide .iw-guide-kicker {
+  margin: 0 0 6px;
+  color: var(--iw-guide-accent-text);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.iw-guide .iw-guide-title {
+  margin: 0 0 8px;
+  color: var(--iw-guide-text);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.iw-guide .iw-guide-summary {
+  margin: 0;
+  color: color-mix(in srgb, var(--iw-guide-text) 76%, transparent);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.iw-guide .iw-guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: iw-guide-step;
+}
+
+.iw-guide .iw-guide-step {
+  position: relative;
+  min-height: 22px;
+  margin: 0;
+  padding: 1px 0 0 33px;
+  color: var(--iw-guide-text);
+  font-size: 14px;
+  line-height: 1.45;
+  counter-increment: iw-guide-step;
+}
+
+.iw-guide .iw-guide-step::before {
+  content: counter(iw-guide-step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--iw-guide-accent) 26%, transparent);
+  color: var(--iw-guide-accent-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.iw-guide code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--iw-guide-text);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+/* Footer -------------------------------------------------------------------- */
+
+.iw-guide-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 28px 18px;
+  border-top: 1px solid var(--iw-guide-line);
+}
+
+.iw-guide button.iw-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  height: 38px;
+  min-width: 96px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+  color: var(--iw-guide-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms, opacity 150ms, transform 120ms;
+}
+
+.iw-guide button.iw-guide-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.iw-guide button.iw-guide-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.iw-guide button.iw-guide-next {
+  background: var(--iw-guide-accent);
+  color: #ffffff;
+}
+
+.iw-guide button.iw-guide-next:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--iw-guide-accent) 85%, #ffffff);
+}
+
+.iw-guide button.iw-guide-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.iw-guide button:focus-visible {
+  outline: 2px solid var(--iw-guide-accent-text);
+  outline-offset: 2px;
+}
+
+.iw-guide-glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.iw-guide-close .iw-guide-glyph {
+  width: 18px;
+  height: 18px;
+}
+
+.iw-guide-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.iw-guide-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: width 250ms, background 250ms;
+}
+
+.iw-guide-dot.is-active {
+  width: 18px;
+  background: var(--iw-guide-accent);
+}
+
+/* Narrower: copy in one column. */
+@media (max-width: 900px) {
+  .iw-guide-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phones and portrait tablets: full screen, lessons as a chip row. */
+@media (max-width: 600px) {
+  .iw-guide {
+    padding: 0;
+  }
+
+  .iw-guide-sheet {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .iw-guide-head {
+    padding: 14px 12px 10px 18px;
+  }
+
+  .iw-guide .iw-guide-heading-title {
+    font-size: 20px;
+  }
+
+  .iw-guide-body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .iw-guide-nav {
+    flex: none;
+    flex-direction: row;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 2px 16px 12px;
+    border-right: 0;
+    scrollbar-width: none;
+    scroll-padding: 0 16px;
+  }
+
+  .iw-guide-nav::-webkit-scrollbar {
     display: none;
   }
+
+  .iw-guide button.iw-guide-tab {
+    flex: none;
+    width: auto;
+    min-height: 34px;
+    padding: 5px 13px 5px 6px;
+    border-radius: 17px;
+    background: rgba(255, 255, 255, 0.07);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .iw-guide-scroll {
+    gap: 16px;
+    padding: 2px 16px 12px;
+  }
+
+  .iw-guide-stage {
+    flex: none;
+    min-height: 0;
+    aspect-ratio: 5 / 3;
+  }
+
+  .iw-guide-svg {
+    inset: 6px;
+    width: calc(100% - 12px);
+    height: calc(100% - 12px);
+  }
+
+  .iw-guide .iw-guide-title {
+    font-size: 19px;
+  }
+
+  .iw-guide-foot {
+    gap: 8px;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .iw-guide button.iw-guide-btn {
+    min-width: 0;
+    padding: 0 14px;
+  }
+
+  .iw-guide-dots {
+    gap: 4px;
+  }
+
+  .iw-guide-dot {
+    width: 5px;
+    height: 5px;
+  }
+
+  .iw-guide-dot.is-active {
+    width: 14px;
+  }
+}
+
+@keyframes iw-guide-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes iw-guide-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+@keyframes iw-guide-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iw-guide,
+  .iw-guide-sheet,
+  .iw-guide-copy.is-entering {
+    animation: none;
+  }
+
+  .iw-guide-dot,
+  .iw-guide button.iw-guide-tab,
+  .iw-guide button.iw-guide-btn {
+    transition: none;
+  }
+}
+
+/* --- template gallery (Add page, Page settings) --------------------------------- */
+
+.iw-panel.iw-wide-panel {
+  width: min(560px, calc(100% - 8px));
+}
+.iw-gallery .iw-row .iw-seg {
+  flex-wrap: wrap;
+}
+/* Category chips: one strip that scrolls sideways, like the palette pages. */
+.iw-chips {
+  display: flex;
+  gap: 6px;
+  margin: 10px -14px 4px;
+  padding: 2px 14px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.iw-chips::-webkit-scrollbar {
+  display: none;
+}
+.iw-chips .iw-chip {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 30px;
+  --iw-b-pad: 4px 12px;
+  border: 1px solid var(--iw-border, rgba(255, 255, 255, 0.14));
+  border-radius: 999px;
+  --iw-b-bg: transparent;
+  --iw-b-shadow: none;
+  color: var(--iw-chrome-text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.iw-chips .iw-chip.is-active {
+  border-color: transparent;
+  --iw-b-bg: var(--iw-chrome-active);
+  box-shadow: none;
+  font-weight: 600;
+}
+.iw-gallery-tints {
+  margin: 4px 0 8px;
+}
+.iw-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  margin: 6px 0 8px;
+}
+.iw-cards > .iw-help {
+  grid-column: 1 / -1;
+}
+.iw-card-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+/* Obsidian fixes every button's height; a card holds a tall preview. */
+.iw-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: auto;
+  --iw-b-pad: 8px 6px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  --iw-b-bg: rgba(255, 255, 255, 0.05);
+  --iw-b-shadow: none;
+  color: var(--iw-chrome-text);
+  cursor: pointer;
+}
+.iw-card:hover {
+  --iw-b-bg: rgba(255, 255, 255, 0.1);
+}
+/* Obsidian colours buttons at 0,1,1 (button:not(.clickable-icon)). */
+.iw-panel .iw-card,
+.iw-panel .iw-chips .iw-chip {
+  color: var(--iw-chrome-text);
+}
+.iw-card.is-active {
+  border-color: var(--iw-switch, var(--iw-accent));
+}
+.iw-card canvas {
+  max-width: 100%;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.iw-card-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iw-editor .iw-card-wrap .iw-btn.iw-card-x {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 26px;
+  height: 26px;
+  --iw-b-pad: 0;
+  border-radius: 999px;
+  --iw-b-bg: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+}
+.iw-card-x .iw-icon {
+  width: 14px;
+  height: 14px;
+}
+.iw-gallery-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.iw-save-template {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dotted rgba(255, 255, 255, 0.18);
+}
+.iw-editor .iw-input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--iw-border, rgba(255, 255, 255, 0.18));
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.1);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+
+/* --- contents tree (pages sidebar) ---------------------------------------------- */
+
+.iw-toc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0 4px;
+}
+.iw-toc-bar .iw-btn {
+  min-width: 0;
+  height: 30px;
+  --iw-b-pad: 0 8px;
+  border-radius: 8px;
+  --iw-b-bg: var(--iw-hover);
+  color: var(--iw-text);
+  font-size: 12px;
+}
+.iw-toc-bar .iw-icon {
+  width: 16px;
+  height: 16px;
+}
+.iw-toc-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.iw-toc-line .iw-toc {
+  flex: 1 1 auto;
+  min-width: 0;
+  /* Obsidian fixes button heights; a two-line title needs room. */
+  height: auto;
+  align-items: center;
+}
+.iw-toc-line.is-hidden {
+  opacity: 0.45;
+}
+.iw-toc.is-chapter {
+  font-weight: 600;
+}
+.iw-toc .iw-icon {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  color: var(--iw-accent);
+}
+/* Long textbook headings wrap to two lines before they are cut. */
+.iw-toc-title {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.iw-pages.is-contents {
+  width: min(270px, 62vw);
+}
+/* The panel's right edge is a grip: wider, and thumbnails flow two or more to a row. */
+@media (min-width: 601px) {
+  .iw-pages {
+    position: relative;
+  }
+}
+.iw-pages-grip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.iw-pages-grip::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  width: 4px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 2px;
+  background: var(--iw-border);
+}
+.iw-pages-grip:hover::after,
+.iw-pages-grip:focus-visible::after,
+.iw-pages-grip.is-dragging::after {
+  background: var(--iw-accent);
+}
+.iw-pages-grip:focus-visible {
+  outline: none;
+}
+@media (pointer: coarse) {
+  .iw-pages-grip {
+    width: 22px;
+  }
+  .iw-pages-grip::after {
+    right: 6px;
+  }
+}
+.iw-pages-list {
+  margin-right: 6px;
+}
+.iw-pages:not(.is-contents) .iw-pages-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  align-content: start;
+  column-gap: 6px;
+}
+.iw-pages-list > .iw-page-item.is-open {
+  grid-column: 1 / -1;
+}
+.iw-toc-line .iw-btn.iw-fold,
+.iw-toc-line .iw-btn.iw-toc-more {
+  flex: 0 0 auto;
+  min-width: 24px;
+  width: 24px;
+  height: 28px;
+  --iw-b-pad: 0;
+  --iw-b-bg: transparent;
+  color: var(--iw-muted);
+}
+.iw-fold .iw-icon,
+.iw-toc-more .iw-icon {
+  width: 14px;
+  height: 14px;
+}
+.iw-fold-space {
+  flex: 0 0 24px;
+}
+/* The ⋯ button shows on hover with a mouse; fingers always see it. */
+@media (hover: hover) {
+  .iw-toc-line .iw-btn.iw-toc-more:not([aria-expanded="true"]) {
+    opacity: 0;
+  }
+  .iw-toc-line:hover .iw-btn.iw-toc-more,
+  .iw-toc-line .iw-btn.iw-toc-more:focus-visible {
+    opacity: 1;
+  }
+}
+.iw-toc-line .iw-input {
+  flex: 1 1 auto;
+  height: 30px;
+}
+.iw-toc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0 6px 24px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--iw-hover);
+}
+.iw-toc-actions .iw-btn {
+  min-width: 0;
+  height: 30px;
+  --iw-b-pad: 0 8px;
+  border-radius: 8px;
+  --iw-b-bg: var(--iw-bar);
+  color: var(--iw-text);
+  font-size: 12px;
+}
+.iw-toc-actions .iw-icon {
+  width: 14px;
+  height: 14px;
+}
+.iw-toc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--iw-hover);
+}
+.iw-toc-form .iw-seg button {
+  color: var(--iw-text);
+  --iw-b-pad: 0 8px;
+}
+.iw-toc-form .iw-seg button.is-active {
+  background: var(--iw-bar);
+}
+.iw-pages .iw-section {
+  margin: 8px 0 2px;
+  color: var(--iw-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+@media (pointer: coarse) {
+  .iw-toc-line .iw-btn.iw-fold,
+  .iw-toc-line .iw-btn.iw-toc-more {
+    min-width: 36px;
+    width: 36px;
+    height: 36px;
+  }
+  .iw-fold-space {
+    flex-basis: 36px;
+  }
+}
+
+/* --- full screen: hide Obsidian's chrome around the notebook --------------------- */
+
+body.iw-fullscreen .workspace-tab-header-container,
+body.iw-fullscreen .view-header,
+body.iw-fullscreen .status-bar,
+body.iw-fullscreen .mobile-navbar,
+body.iw-fullscreen .titlebar,
+body.iw-fullscreen .workspace-ribbon {
+  display: none;
+}
+
+/* ---- 0.13: bookmarks on thumbnails, Edit toolbar, reading mode ---------- */
+.iw-page-item {
+  position: relative;
+}
+/* Every page has a ribbon hanging from its top edge (Samsung Notes): an empty
+   grey outline, filled orange once bookmarked. A tap toggles it. */
+.iw-thumb-frame {
+  position: relative;
+  line-height: 0;
+}
+.iw-pages .iw-mark {
+  position: absolute;
+  top: -1px;
+  right: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 28px;
+  min-width: 28px;
+  height: 32px;
+  --iw-b-pad: 0;
+  --iw-b-bg: transparent;
+  --iw-b-shadow: none;
+  border: 0;
+  color: #8e8e8e;
+  cursor: pointer;
+  z-index: 1;
+}
+.iw-pages .iw-mark:hover {
+  color: #f0583a;
+}
+.iw-pages .iw-mark.is-on {
+  color: #f0583a;
+}
+.iw-pages .iw-mark .iw-icon {
+  width: 20px;
+  height: 26px;
+}
+.iw-pages .iw-mark.is-on .iw-icon {
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
+}
+.iw-pages .iw-mark.is-on .iw-icon path {
+  fill: currentColor;
+}
+.iw-mark-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 6px;
+}
+/* The thumbnail column is narrower than "Chapter Section Subsection": the
+   levels wrap onto a second line rather than spilling out of the column. */
+.iw-mark-editor .iw-seg {
+  flex-wrap: wrap;
+  border-radius: 16px;
+  background: var(--iw-hover);
+}
+.iw-mark-editor .iw-seg button {
+  flex: 1 1 auto;
+  min-width: 0;
+  --iw-b-pad: 0 8px;
+  white-space: nowrap;
+  color: var(--iw-text);
+}
+.iw-mark-editor .iw-seg button.is-active {
+  background: var(--iw-bar);
+  box-shadow: 0 1px 3px var(--iw-shadow);
+}
+.iw-mark-editor .iw-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (pointer: coarse) {
+  .iw-pages .iw-mark {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    right: 0;
+  }
+}
+/* Edit toolbar: two trays of tools; drag between and along them. */
+.iw-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 52px;
+  padding: 6px;
+  border: 1px dashed var(--iw-border);
+  border-radius: 10px;
+}
+.iw-tray.is-over {
+  border-color: var(--iw-switch);
+  background: color-mix(in srgb, var(--iw-switch) 10%, transparent);
+}
+.iw-panel .iw-tray-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 76px;
+  height: auto;
+  --iw-b-pad: 6px 2px;
+  --iw-b-bg: var(--iw-chrome-active);
+  --iw-b-shadow: none;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--iw-chrome-text);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  touch-action: none;
+  cursor: grab;
+}
+.iw-panel .iw-tray-item .iw-icon {
+  width: 22px;
+  height: 22px;
+}
+.iw-panel .iw-tray-item.is-dragging {
+  position: relative;
+  z-index: 5;
+  cursor: grabbing;
+  border-color: var(--iw-switch);
+  box-shadow: 0 6px 18px var(--iw-shadow);
+  opacity: 0.92;
+}
+/* Reading mode: the ink tools step aside, the book button stays lit. */
+.iw-editor.is-reading > .iw-work > .iw-toolbar {
+  display: none;
+}
+.iw-pagebar .iw-btn.is-on {
+  color: var(--iw-switch);
+  background: color-mix(in srgb, var(--iw-switch) 16%, transparent);
+}
+.iw-by {
+  margin-top: 4px;
+  font-size: 11px;
+}
+/* Paper colours: one sideways strip (pen, finger or mouse wheel) and the round
+   colour wheel fixed at its end, as on Samsung's palette. */
+.iw-tint-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.iw-tint-row .iw-gallery-tints {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  padding: 3px 2px;
+}
+.iw-tint-row .iw-gallery-tints::-webkit-scrollbar {
+  display: none;
+}
+.iw-tint-row .iw-swatch {
+  flex: 0 0 auto;
+}
+.iw-panel .iw-wheel {
+  flex: 0 0 auto;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  --iw-b-pad: 0;
+  --iw-b-bg: conic-gradient(#ff4d4d, #ffd43b, #51cf66, #22b8cf, #4c6ef5, #cc5de8, #ff4d4d);
+  --iw-b-shadow: inset 0 0 0 2px var(--iw-bar), 0 0 0 1px var(--iw-border);
+  cursor: pointer;
+}
+.iw-tint-picker {
+  margin: 0 0 8px;
+}
+
+/* Reading view, embeds and hover previews: the notebook's pages (src/host/reading.ts). */
+.iw-read-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0.5em 0 1em;
+}
+.iw-read-page {
+  margin: 0;
+  width: 100%;
+  max-width: 720px;
+  text-align: center;
+}
+.iw-read-pages .iw-read-open {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  cursor: pointer;
+}
+.iw-read-pages .iw-read-open:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.iw-read-sheet {
+  position: relative;
+  overflow: hidden;
+}
+.iw-read-page canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.iw-read-page figcaption {
+  margin-top: 4px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.iw-read-hidden {
+  display: none !important;
+}
+/* The notebook's links to notes, as one quiet row above its pages; the excerpt pictures are on the pages. */
+.iw-read-index ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding-inline-start: 0;
+  font-size: var(--font-ui-small);
+}
+.iw-read-index ul::before {
+  content: "Links";
+  color: var(--text-muted);
+}
+.iw-read-index li {
+  list-style: none;
+  margin: 0;
+}
+.iw-read-index li .list-bullet,
+.iw-read-index li .internal-embed {
+  display: none;
+}
+.iw-read-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+
+/* A notebook opened as Markdown: its page data folded into one line (src/host/fold.ts). */
+.iw-fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+  padding: 6px 10px;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-family: var(--font-interface);
+}
+.iw-fold button {
+  font-size: var(--font-ui-small);
+}
+/* The link index above the fold (one line per link, picture and maths item):
+   a short muted list. Each link line also embeds its ink preview, a full-size
+   picture that the notebook and Reading views already show. .mod-cm6 ties
+   Obsidian's own ".markdown-source-view.mod-cm6 .cm-line .internal-embed.image-embed"
+   (1.8), and plugin styles load after the app's, so the tie goes to this rule. */
+.markdown-source-view.mod-cm6 .cm-line.iw-index-line {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.markdown-source-view.mod-cm6 .cm-line.iw-index-line .internal-embed {
+  display: none;
 }

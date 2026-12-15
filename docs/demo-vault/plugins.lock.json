@@ -1,0 +1,182 @@
+{
+  "note": "Plugin versions for the Inkweave tutorial vault. Each version is the one in the repo default-branch manifest.json (what Obsidian installs), checked 2026-12-15. scripts/demo-vault.mjs downloads these files and refuses any whose sha256 differs.",
+  "checked": "2026-12-15",
+  "plugins": [
+    {
+      "id": "obsidian-tasks-plugin",
+      "name": "Tasks",
+      "repo": "obsidian-tasks-group/obsidian-tasks",
+      "version": "8.7.0",
+      "assets": [
+        {
+          "file": "main.js",
+          "url": "https://github.com/obsidian-tasks-group/obsidian-tasks/releases/download/8.7.0/main.js",
+          "size": 1088363,
+          "sha256": "05e9873a1e9f5e15fb72c267acace78a842e85513a95b0fd7b66d468c58ecb7f"
+        },
+        {
+          "file": "manifest.json",
+          "url": "https://github.com/obsidian-tasks-group/obsidian-tasks/releases/download/8.7.0/manifest.json",
+          "size": 518,
+          "sha256": "cd6775f25e2493ed29f3bae87cd6aef6285fbc191b7e45402d841446c5565e95"
+        },
+        {
+          "file": "styles.css",
+          "url": "https://github.com/obsidian-tasks-group/obsidian-tasks/releases/download/8.7.0/styles.css",
+          "size": 28810,
+          "sha256": "86e297402737a64d1d2f1cd03dd2a5c411472268cb44d5fc5332fecd1b7deaf3"
+        }
+      ]
+    },
+    {
+      "id": "dataview",
+      "name": "Dataview",
+      "repo": "blacksmithgu/obsidian-dataview",
+      "version": "0.5.68",
+      "assets": [
+        {
+          "file": "main.js",
+          "url": "https://github.com/blacksmithgu/obsidian-dataview/releases/download/0.5.68/main.js",
+          "size": 2377639,
+          "sha256": "794e9eaede73920bb8d54b0eda4f5de2182d698cc638774500f24f14bcd4da0b"
+        },
+        {
+          "file": "manifest.json",
+          "url": "https://github.com/blacksmithgu/obsidian-dataview/releases/download/0.5.68/manifest.json",
+          "size": 357,
+          "sha256": "9235db47112da81b85591c79ecb9ae2574e5e72207056e976472f90616286185"
+        },
+        {
+          "file": "styles.css",
+          "url": "https://github.com/blacksmithgu/obsidian-dataview/releases/download/0.5.68/styles.css",
+          "size": 2965,
+          "sha256": "3306dd9032e00f989ba7233a37fd255bc4d3f4340cee661762e952f3f6aa1de9"
+        }
+      ]
+    },
+    {
+      "id": "calendar",
+      "name": "Calendar",
+      "repo": "liamcain/obsidian-calendar-plugin",
+      "version": "1.5.10",
+      "assets": [
+        {
+          "file": "main.js",
+          "url": "https://github.com/liamcain/obsidian-calendar-plugin/releases/download/1.5.10/main.js",
+          "size": 141498,
+          "sha256": "7fb339e9cf9fdbe5a801fa2b8ab85b366b5b3777fbd193cbc8728bc27711d125"
+        },
+        {
+          "file": "manifest.json",
+          "url": "https://github.com/liamcain/obsidian-calendar-plugin/releases/download/1.5.10/manifest.json",
+          "size": 249,
+          "sha256": "f3e9581338648512baa12d5b458490f7fd367918f7bdb6bd86171ce57be7d08b"
+        }
+      ]
+    },
+    {
+      "id": "obsidian-excalidraw-plugin",
+      "name": "Excalidraw",
+      "repo": "zsviczian/obsidian-excalidraw-plugin",
+      "version": "2.30.1",
+      "assets": [
+        {
+          "file": "main.js",
+          "url": "https://github.com/zsviczian/obsidian-excalidraw-plugin/releases/download/2.30.1/main.js",
+          "size": 5160954,
+          "sha256": "bf0da4acf1f39a07c0edc5bbc809f941027304df55159a48ddc2c4dd5df6144e"
+        },
+        {
+          "file": "manifest.json",
+          "url": "https://github.com/zsviczian/obsidian-excalidraw-plugin/releases/download/2.30.1/manifest.json",
+          "size": 470,
+          "sha256": "e645ee0e8db698621a87f27c7b52f7e5b49751ee14406eb3dd307a961074d0ce"
+        },
+        {
+          "file": "styles.css",
+          "url": "https://github.com/zsviczian/obsidian-excalidraw-plugin/releases/download/2.30.1/styles.css",
+          "size": 398318,
+          "sha256": "a4c675cce4b6ac3b1c3245f79fdf9b52921e074efeab32bd1f22eaa078539696"
+        }
+      ]
+    },
+    {
+      "id": "pdf-plus",
+      "name": "PDF++",
+      "repo": "RyotaUshio/obsidian-pdf-plus",
+      "version": "0.40.31",
+      "assets": [
+        {
+          "file": "main.js",
+          "url": "https://github.com/RyotaUshio/obsidian-pdf-plus/releases/download/0.40.31/main.js",
+          "size": 1088807,
+          "sha256": "3fd395ca015ff812df8a48e75da0ec7a7ab5a6f59406d375470898b1f72aac93"
+        },
+        {
+          "file": "manifest.json",
+          "url": "https://github.com/RyotaUshio/obsidian-pdf-plus/releases/download/0.40.31/manifest.json",
+          "size": 494,
+          "sha256": "dca50165b74316cdb2b76c92084374997be7949d216b31efcecc2b82ff4a086c"
+        },
+        {
+          "file": "styles.css",
+          "url": "https://github.com/RyotaUshio/obsidian-pdf-plus/releases/download/0.40.31/styles.css",
+          "size": 18472,
+          "sha256": "4d944d6ea7aa581fdcd8367c9d8ab09f37c5a8c594e336547795f79f2ede4066"
+        }
+      ]
+    },
+    {
+      "id": "obsidian-latex-suite",
+      "name": "Latex Suite",
+      "repo": "artisticat1/obsidian-latex-suite",
+      "version": "1.14.7",
+      "assets": [
+        {
+          "file": "main.js",
+          "url": "https://github.com/artisticat1/obsidian-latex-suite/releases/download/1.14.7/main.js",
+          "size": 517416,
+          "sha256": "31b4d6ef45e02c7371d6a2520a211222958004cacd48ae2be6a5a24d50c33c92"
+        },
+        {
+          "file": "manifest.json",
+          "url": "https://github.com/artisticat1/obsidian-latex-suite/releases/download/1.14.7/manifest.json",
+          "size": 380,
+          "sha256": "3bf0d26689a11bef02bbeaf87f9dc33589b4981c705ec4e17a405400da4dc266"
+        },
+        {
+          "file": "styles.css",
+          "url": "https://github.com/artisticat1/obsidian-latex-suite/releases/download/1.14.7/styles.css",
+          "size": 5942,
+          "sha256": "6787b0cdbee74e2ca50fcf366aa8ed1865e1e90ab0f47b42afbe3fd5f3c1dd6a"
+        }
+      ]
+    },
+    {
+      "id": "obsidian-spaced-repetition",
+      "name": "Spaced Repetition",
+      "repo": "st3v3nmw/obsidian-spaced-repetition",
+      "version": "1.15.4",
+      "assets": [
+        {
+          "file": "main.js",
+          "url": "https://github.com/st3v3nmw/obsidian-spaced-repetition/releases/download/1.15.4/main.js",
+          "size": 2756870,
+          "sha256": "e2af1a3477ad54bf063ee8787a465661cf6725d88394e9f2f15e78e0bc29993b"
+        },
+        {
+          "file": "manifest.json",
+          "url": "https://github.com/st3v3nmw/obsidian-spaced-repetition/releases/download/1.15.4/manifest.json",
+          "size": 554,
+          "sha256": "6b4bf78256cd0ef8816fa2cf4f00248c01b18066f8e69fee969d48a3791bcd65"
+        },
+        {
+          "file": "styles.css",
+          "url": "https://github.com/st3v3nmw/obsidian-spaced-repetition/releases/download/1.15.4/styles.css",
+          "size": 29505,
+          "sha256": "c62ae5fab547d74d8446e05aa20cb55efebbfa7cd0e0743c951dcc2b77b49abd"
+        }
+      ]
+    }
+  ]
+}
