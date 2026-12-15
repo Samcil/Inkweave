@@ -1,110 +1,58 @@
-// Run with npx tsx scripts/bench.ts. Measures individual model operations,
-// not browser drawing, vault I/O or end-to-end device latency.
+// Core workload timings on a dense page: 500 strokes x 50 samples.
+// Excludes painting, device input and disk I/O. Run: npm run bench
 import { performance } from "node:perf_hooks";
-import {
-  Notebook,
-  Page,
-  Point,
-  Stroke,
-  decode,
-  eraser,
-  tools,
-} from "../src/model";
-import { svg } from "../src/render";
+import { encodeStroke, decodeStroke } from "../src/core/codec";
+import { parseNotebook, serializeNotebook } from "../src/core/format";
+import { addStroke, eraseOn, link, makeStroke, selectIn, transformStrokes } from "../src/core/notebook";
+import { strokeOutline } from "../src/core/outline";
+import { SpatialIndex } from "../src/core/spatial";
+import { regionSvg } from "../src/core/svg";
+import { blankPage, type Page, type Sample } from "../src/core/types";
 
-const samples = 50;
-const warmup = 8;
-
-// Simulate joined letters with a pair of loops and varying pressure. Match
-// the coordinate and pressure quantisation of the pointer adapter.
-function point(x: number, y: number, p = 0.5): Point {
-  return {
-    x: Math.round(x * 10) / 10,
-    y: Math.round(y * 10) / 10,
-    p: Math.round(p * 100) / 100,
-  };
+let seed = 42;
+const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+function wiggle(x: number, y: number): Sample[] {
+  return Array.from({ length: 50 }, (_, i) => ({
+    x: x + i * 1.6 + Math.sin(i / 3) * 6,
+    y: y + Math.cos(i / 4) * 8,
+    p: 0.35 + 0.3 * Math.sin(i / 8),
+    t: i * 4,
+  }));
 }
-const fixtureId = (n: number) =>
-  "00000000-0000-4000-8000-" + n.toString().padStart(12, "0");
+let page: Page = blankPage();
+for (let i = 0; i < 500; i++) page = addStroke(page, makeStroke({ pen: "fountain", color: "auto", width: 2.6 }, wiggle(20 + rand() * 860, 20 + rand() * 1360), i));
+const ids = page.strokes.slice(0, 40).map((s) => s.id);
+const region = link(page, ids, "Target").region!;
+const circle = (cx: number, cy: number, r: number, n = 100) =>
+  Array.from({ length: n }, (_, i) => ({ x: cx + r * Math.cos((i / n) * 2 * Math.PI), y: cy + r * Math.sin((i / n) * 2 * Math.PI), p: 0.5 }));
+const sweep = Array.from({ length: 100 }, (_, i) => ({ x: 100 + i * 8, y: 700 + Math.sin(i / 5) * 40, p: 0.5 }));
+const text = serializeNotebook("# Bench\n", { pages: [page] });
 
-function handwriting(n: number): Stroke {
-  const left = 6 + 47 * (n % 25);
-  const baseline = 23 + 40 * Math.floor(n / 25);
-  return {
-    id: fixtureId(n + 1),
-    style: { kind: "pen", size: 3.5, color: "#162944" },
-    points: Array.from({ length: 50 }, (_, i) => {
-      const t = i / 49;
-      const angle = t * 4 * Math.PI;
-      return point(
-        left + 40 * t + 6 * Math.sin(angle),
-        baseline - (10 + (n % 5)) * Math.cos(angle) - 3 * t,
-        0.5 + 0.3 * Math.sin(angle / 2 + n),
-      );
-    }),
-  };
-}
-
-const page: Page = {
-  id: fixtureId(0),
-  version: 1,
-  regions: [],
-  strokes: Array.from({ length: 500 }, (_, i) => handwriting(i)),
-};
-const json = JSON.stringify(page);
-const loop = Array.from({ length: 100 }, (_, i) => {
-  const angle = (2 * Math.PI * i) / 100;
-  return point(600 + 200 * Math.cos(angle), 400 + 70 * Math.sin(angle));
-});
-const drag = Array.from({ length: 100 }, (_, i) =>
-  point(350 + 5 * i, 405 + 17 * Math.sin(i / 10)),
-);
-
-function gesture(tool: (typeof tools)[number], path: Point[]) {
-  return () => {
-    // A fresh session shares the immutable fixture. Every run starts with
-    // exactly the same geometry, including after destructive operations.
-    const book = new Notebook(page);
-    book.apply(tool, path);
-    return book.selection.length || book.page.strokes.length;
-  };
-}
-
-function measure(operation: string, run: () => number) {
-  const durations: number[] = [];
-  const expected = run();
-  for (let i = -warmup; i < samples; i++) {
-    const start = performance.now();
-    const count = run();
-    const elapsed = performance.now() - start;
-    if (count !== expected) throw Error("Unstable result for " + operation);
-    if (i >= 0) durations.push(elapsed);
+function time(name: string, fn: () => unknown, samples = 50) {
+  for (let i = 0; i < 5; i++) fn();
+  const t: number[] = [];
+  for (let i = 0; i < samples; i++) {
+    const a = performance.now();
+    fn();
+    t.push(performance.now() - a);
   }
-  durations.sort((a, b) => a - b);
-  const percentile = (p: number) =>
-    durations[Math.ceil(p * samples) - 1].toFixed(3);
-  return {
-    operation,
-    "p50 ms": percentile(0.5),
-    "p95 ms": percentile(0.95),
-    result: expected,
-  };
+  t.sort((a, b) => a - b);
+  return { operation: name, "p50 ms": t[Math.floor(samples / 2)].toFixed(3), "p95 ms": t[Math.floor(samples * 0.95)].toFixed(3) };
 }
 
-console.log(
-  `Node ${process.version}, ${process.platform}/${process.arch}. 500 strokes × 50 points. ${samples} samples per operation after warmup.`,
-);
-console.log(
-  "Result counts are strokes (selected for lasso), or characters for serialisation.",
-);
-const area = eraser(10, false, false);
-console.table([
-  measure("Pen append", gesture(tools[0], page.strokes[0].points)),
-  measure("Lasso (100)", gesture(tools[1], loop)),
-  measure("Area erase (10)", gesture(area, drag.slice(0, 10))),
-  measure("Area erase (100)", gesture(area, drag)),
-  measure("Whole erase (100)", gesture(eraser(10, true, false), drag)),
-  measure("SVG preview", () => svg(page.strokes).length),
-  measure("JSON encode", () => JSON.stringify(page).length),
-  measure("JSON decode + validate", () => decode(json, page.id).strokes.length),
-]);
+const rows = [
+  time("Append stroke (pen-up)", () => addStroke(page, makeStroke({ pen: "fountain", color: "auto", width: 2.6 }, wiggle(500, 500), 0))),
+  time("Stroke outline, cold (50 pts)", () => strokeOutline({ ...page.strokes[0] })),
+  time("Lasso select (100-pt loop)", () => selectIn(page, circle(500, 700, 250))),
+  time("Erase sweep segment (live, per move)", () => eraseOn(page, sweep.slice(50, 52), 7, { whole: false, highlightsOnly: false })),
+  time("Erase 100-pt gesture (area)", () => eraseOn(page, sweep, 7, { whole: false, highlightsOnly: false })),
+  time("Move 40 selected strokes", () => transformStrokes(page, ids, { scale: 1, ox: 0, oy: 0, dx: 3, dy: 4 })),
+  time("Spatial index rebuild", () => new SpatialIndex().sync(page.strokes)),
+  time("Encode 500 strokes (uncached)", () => page.strokes.map((s) => encodeStroke({ ...s }))),
+  time("Serialize notebook (cached lines)", () => serializeNotebook("# Bench\n", { pages: [page] })),
+  time("Parse + validate notebook", () => parseNotebook(text)),
+  time("Region SVG (40 strokes)", () => regionSvg(page, region)),
+];
+console.log(`Node ${process.version}, ${process.platform}/${process.arch}. 500 strokes x 50 samples; notebook text ${(text.length / 1024).toFixed(0)} KiB.`);
+console.table(rows);
+void decodeStroke;

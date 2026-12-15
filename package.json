@@ -1,12 +1,14 @@
 {
   "name": "inkweave",
-  "version": "0.4.0",
-  "description": "Write and link handwritten equations in Obsidian.",
+  "version": "0.13.1",
+  "description": "Write by hand in Obsidian with a stylus, as a first-class part of your vault.",
   "scripts": {
-    "test": "tsx --test tests/*.test.ts",
-    "build": "tsc --noEmit && esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2020 --outfile=main.js",
+    "test": "tsx --test tests/v1/*.test.ts",
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "browser": "node scripts/build.mjs harness && node scripts/browser.mjs",
+    "obsidian": "node scripts/build.mjs plugin && node scripts/obsidian-check.mjs",
     "bench": "tsx scripts/bench.ts",
-    "browser": "npm run build && node scripts/browser.mjs",
+    "tablet": "node scripts/tablet.mjs",
     "package": "npm run build && tsx scripts/package.mjs"
   },
   "repository": {
@@ -21,13 +23,22 @@
   },
   "homepage": "https://github.com/Samcil/Inkweave#readme",
   "devDependencies": {
-    "@codemirror/view": "^6.43.13",
-    "@types/node": "^26.6.12",
-    "esbuild": "^0.28.2",
-    "obsidian": "^1.16.0",
-    "playwright-core": "^1.66.0",
-    "prettier": "^3.10.3",
-    "tsx": "^4.23.16",
-    "typescript": "^5.9.3"
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "hersheytext": "2.0.0",
+    "obsidian": "1.16.0",
+    "playwright-core": "1.66.0",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.20.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "perfect-freehand": "1.2.3",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "node": ">=22.6"
   }
 }
