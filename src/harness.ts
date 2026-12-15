@@ -1,5 +1,6 @@
 // Standalone page: the editor without Obsidian. Used by the browser tests
 // and as a tablet demo. Notebook text is kept in localStorage.
+import { soleMath } from "./core/note-text";
 import { parseNotebook, serializeNotebook, newNotebookText } from "./core/format";
 import { connectPenHelper } from "./engine/pen-helper";
 import { InkCanvas, type Imported } from "./engine/ink-canvas";
@@ -336,8 +337,8 @@ const templates: TemplateStore = {
   },
 };
 
-/** What the editor put into the note's text (the harness has no note to show). */
-const inserted: string[] = [];
+/** The note's text. The demo starts without any and does not store it. */
+let note = "";
 const canvas = new InkCanvas(host, parsed.doc, {
   typesetMath,
   penHelper: connectPenHelper(window),
@@ -403,9 +404,17 @@ const canvas = new InkCanvas(host, parsed.doc, {
   openUrl(url) {
     canvas.setStatus(`Would open ${url}`);
   },
-  insertText(markdown) {
-    inserted.push(markdown);
-    canvas.setStatus("Added to the note");
+  onNote(body) {
+    note = body;
+  },
+  // Enough Markdown for the demo: maths is typeset, the rest shows as written.
+  renderMarkdown(markdown, into) {
+    into.style.whiteSpace = "pre-wrap";
+    const tex = soleMath(markdown);
+    into.textContent = markdown;
+    if (tex === undefined) return;
+    const out = document.createElement("div");
+    typesetMath(tex, out).then(() => into.replaceChildren(out), () => undefined);
   },
   async pickPicture() {
     return { src: DEMO_PHOTO, w: 800, h: 500 };
@@ -421,7 +430,7 @@ Object.assign(window, {
   inkweave: {
     canvas,
     text: () => serializeNotebook(parsed.head, canvas.doc),
-    inserted,
+    note: () => note,
     openProbe,
   },
 });

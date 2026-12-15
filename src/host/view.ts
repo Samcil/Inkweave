@@ -1,7 +1,7 @@
 // The notebook view: an Obsidian TextFileView whose text is the notebook
 // Markdown. Obsidian owns reading, debounced saving and external reloads.
 import { MarkdownRenderer, Notice, TextFileView, TFile, finishRenderMath, loadMathJax, renderMath, type Menu, type WorkspaceLeaf } from "obsidian";
-import { FormatError, appendToHead, findLinkLines, headBody, parseNotebook, serializeNotebook, validTarget } from "../core/format";
+import { FormatError, findLinkLines, headBody, parseNotebook, serializeNotebook, validTarget, withBody } from "../core/format";
 import { mergeDocs, replacePage, setPreview } from "../core/notebook";
 import { regionSignature, regionSvg } from "../core/svg";
 import { isMath, type Doc } from "../core/types";
@@ -17,7 +17,6 @@ import { recognize } from "./recognizer";
 /** On <body> while a notebook is full screen: Obsidian's tabs, header and status bar are hidden. */
 export const FULLSCREEN = "iw-fullscreen";
 
-const NOTE_OPEN_KEY = "inkweave-note-open";
 
 export const VIEW_TYPE = "inkweave-notebook";
 const PREVIEW_DELAY = 1200;
@@ -48,8 +47,6 @@ export class NotebookView extends TextFileView {
   /** Region id -> generated SVG path and the ink signature it shows. */
   private iwPreviews = new Map<string, { path: string; sig: string }>();
   private iwPendingState?: Record<string, unknown>;
-  /** The note text last rendered above the pages, to skip identical renders. */
-  private iwNoteShown?: string;
 
   constructor(leaf: WorkspaceLeaf, private plugin: InkweavePlugin) {
     super(leaf);
@@ -100,7 +97,7 @@ export class NotebookView extends TextFileView {
       copyBlockLink: (id) => this.copyBlockLink(id),
       probe: () => this.plugin.openProbe(),
       recognize: (input, kind) => recognize(this.app, this.plugin.settings.recognition, input, kind),
-      insertText: (markdown) => this.insertText(markdown),
+      onNote: (body) => this.keepNote(body),
       renderMarkdown: (markdown, into) => {
         into.addClass("markdown-rendered");
         void MarkdownRenderer.render(this.app, markdown, into, this.file?.path ?? "", this);
@@ -135,7 +132,8 @@ export class NotebookView extends TextFileView {
       record: () =>
         startRecording(async (blob, ext) => {
           const link = await pictures.saveRecording(blob, ext);
-          this.insertText(`![[${link}]]`);
+          if (this.iwBroken) return void new Notice("Inkweave: fix the notebook before adding a recording to it.");
+          this.canvas?.addToNote(`![[${link}]]`);
         }),
     });
     // An edited picture or PDF this notebook shows repaints from the new file.
@@ -192,31 +190,16 @@ export class NotebookView extends TextFileView {
     changed();
   }
 
-  /** Recognised text goes into the note's own Markdown, saved at once. */
-  private insertText(markdown: string) {
-    if (this.iwBroken) return void new Notice("Inkweave: fix the notebook before adding text to it.");
-    this.iwHead = appendToHead(this.iwHead, markdown);
-    this.renderNote();
+  /** The note's own Markdown was changed in the editor (text added, edited, deleted or undone). */
+  private keepNote(body: string) {
+    this.iwHead = withBody(this.iwHead, body);
     // Not ink, so the close-time "unsaved ink" check would miss it: save now.
     void this.save();
   }
 
-  /** Show the note's Markdown (without frontmatter) above the pages, collapsible. */
+  /** Show the note's Markdown (without frontmatter) above the pages. */
   private renderNote() {
-    const slot = this.canvas?.noteSlot;
-    if (!slot) return;
-    const body = headBody(this.iwHead);
-    if (body === this.iwNoteShown) return;
-    this.iwNoteShown = body;
-    slot.empty();
-    slot.hidden = !body;
-    if (!body) return;
-    const details = slot.createEl("details", { cls: "iw-note-details" });
-    details.open = window.localStorage.getItem(NOTE_OPEN_KEY) !== "0";
-    details.addEventListener("toggle", () => window.localStorage.setItem(NOTE_OPEN_KEY, details.open ? "1" : "0"));
-    details.createEl("summary", { text: "Note text" });
-    const out = details.createDiv({ cls: "iw-note-body markdown-rendered" });
-    void MarkdownRenderer.render(this.app, body, out, this.file?.path ?? "", this);
+    this.canvas?.setNote(headBody(this.iwHead));
   }
 
   async onClose() {

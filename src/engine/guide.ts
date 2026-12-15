@@ -1263,7 +1263,7 @@ export const LESSONS: GuideLesson[] = [
       "Tap To LaTeX on the selection bar.",
       "Correct the LaTeX if needed while the preview renders below it.",
       "Tap Place on page to swap the ink for typeset maths in the same place. Undo brings the ink back.",
-      "Or tap Insert into note to add `$$…$$` to the note's Markdown.",
+      "Or tap Insert into note to add `$$…$$` to Note text, above the page. Tap it there to edit it, delete it or move it to the page.",
     ],
     demo: demoLatex,
   },
@@ -1271,12 +1271,13 @@ export const LESSONS: GuideLesson[] = [
     id: "text",
     title: "Handwriting to text",
     summary:
-      "Obsidian search can't read ink, so turn the words you want to find again into text. Claude reads the selection and the text goes into the note's Markdown, where search, links and the graph see it. It uses the same API key as To LaTeX.",
+      "Obsidian search can't read ink, so turn the words you want to find again into text. The selection is read and the text goes into the note's Markdown, where search, links and the graph see it. It needs an internet connection but no key.",
     steps: [
       "Choose Lasso and circle the words.",
       "Tap To text on the selection bar.",
       "Fix any word that was misread.",
       "Tap Insert into note. Obsidian search now finds it.",
+      "It shows under Note text, above the page. Tap it there to edit or delete it.",
     ],
     demo: demoText,
   },

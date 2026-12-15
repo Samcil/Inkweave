@@ -562,6 +562,49 @@ try {
     await page.waitForFunction(() => app.workspace.getMostRecentLeaf()?.view.getViewType() === "inkweave-notebook");
   });
 
+  await step("the note's text is edited in place: an inserted equation is undone, changed, moved to the page or deleted, and the file follows", async () => {
+    const leaf = page.locator(".workspace-leaf.mod-active");
+    const path = await page.evaluate(() => app.workspace.getActiveFile().path);
+    const before = await fileText(path);
+    const head = (t) => t.split("%% Inkweave")[0];
+    const blocks = leaf.locator(".iw-note-block");
+    const count = await blocks.count();
+    const card = leaf.locator(".iw-dialog");
+    const press = (name) => card.getByRole("button", { name, exact: true }).click();
+    const insert = () => page.evaluate(`${activeCanvas}.addToNote("$$\\n\\\\frac{dy}{dx} = 2x\\n$$")`);
+    const strokes = () => page.evaluate(`${activeCanvas}.doc.pages[0].strokes.length`);
+    const ink = await strokes();
+    await insert();
+    await until("the equation saved in the note's Markdown", async () => head(await fileText(path)).includes("$$\n\\frac{dy}{dx} = 2x\n$$"));
+    assert.equal(await blocks.count(), count + 1);
+    await until("the note's maths typeset", () => blocks.last().locator("mjx-container").count());
+    await page.screenshot({ path: `${shots}/obsidian-note-text.png` });
+    await leaf.getByRole("toolbar", { name: "Ink tools" }).getByRole("button", { name: "Undo", exact: true }).click();
+    await until("undo took it out of the file", async () => head(await fileText(path)) === head(before));
+    assert.equal(await strokes(), ink, "undo left the ink alone");
+    await insert();
+    await blocks.last().locator(".iw-note-md").click();
+    await card.getByLabel("Note text (editable)").fill("\\frac{dy}{dx} = 3x^2");
+    await page.screenshot({ path: `${shots}/obsidian-note-edit.png` });
+    await press("Save");
+    await until("the change saved", async () => head(await fileText(path)).includes("\\frac{dy}{dx} = 3x^2"));
+    assert.ok(!head(await fileText(path)).includes("= 2x"), "the old equation is gone");
+    await blocks.last().locator(".iw-note-md").click();
+    await press("Move to page");
+    await until("the maths moved to a page line", async () => {
+      const t = await fileText(path);
+      return head(t) === head(before) && /^- math \$\\frac\{dy\}\{dx\} = 3x\^2\$/m.test(t);
+    });
+    await page.evaluate(`${activeCanvas}.undo()`);
+    await until("one undo brings it back to the text", async () => {
+      const t = await fileText(path);
+      return head(t).includes("= 3x^2") && !/^- math .*3x\^2/m.test(t);
+    });
+    await blocks.last().getByRole("button", { name: "Edit note text", exact: true }).click();
+    await press("Delete");
+    await until("deleted from the file", async () => head(await fileText(path)) === head(before));
+  });
+
   await step("on a tablet, Obsidian's button styles don't leak into Inkweave's (colour dots stay round, page thumbnails don't cover their delete buttons)", async () => {
     // Obsidian styles every <button>: a background and shadow, and on tablets
     // 4px 20px padding (".is-tablet button:not(.clickable-icon)"). Desktop
