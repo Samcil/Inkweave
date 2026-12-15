@@ -88,7 +88,11 @@ export async function renderPage(vault: Vault, path: string, page: number, opts:
   const scale = opts.scale ?? (opts.area ? Math.min(3, 1200 / Math.max(area.w, area.h)) : 1);
   if (!(scale > 0) || area.w * scale * area.h * scale > 16e6) throw new VaultError("That image would be too large: lower the scale.");
   const img = rasterize(p, scale, area);
-  return { png: encodePng(img), width: img.width, height: img.height, scale: round(scale * 1000) / 1000 };
+  // Pictures and maths are drawn as grey boxes: say what each one in view is.
+  const boxes = (p.items ?? [])
+    .filter((it) => it.x < area.x + area.w && it.x + it.w > area.x && it.y < area.y + area.h && it.y + it.h > area.y)
+    .map((it) => `${isMath(it) ? `maths $${mathTex(it)}$` : `picture ${it.src}`} at x ${round(it.x)}, y ${round(it.y)}, ${round(it.w)} × ${round(it.h)}`);
+  return { png: encodePng(img), width: img.width, height: img.height, scale: round(scale * 1000) / 1000, boxes };
 }
 
 // --- writing ------------------------------------------------------------------

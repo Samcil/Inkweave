@@ -90,7 +90,7 @@ export function createServer(vault: Vault, { readOnly = false }: { readOnly?: bo
     {
       title: "Render a page",
       description:
-        "Render a page as a PNG image to see the handwriting. Pictures appear as placeholder boxes (see them with view_picture). " +
+        "Render a page as a PNG image to see the handwriting. Pictures and typeset maths appear as grey boxes, and the reply says what each one is (see a picture with view_picture). " +
         "Pass an area (page units) to zoom in on part of the page.",
       inputSchema: {
         path,
@@ -106,7 +106,7 @@ export function createServer(vault: Vault, { readOnly = false }: { readOnly?: bo
         return {
           content: [
             { type: "image", data: r.png.toString("base64"), mimeType: "image/png" },
-            { type: "text", text: `Page ${page} of ${path}: ${r.width} × ${r.height} px at ${r.scale} px per page unit.` },
+            { type: "text", text: `Page ${page} of ${path}: ${r.width} × ${r.height} px at ${r.scale} px per page unit.${r.boxes.length ? `\nGrey boxes: ${r.boxes.join("; ")}.` : ""}` },
           ],
         };
       }),
