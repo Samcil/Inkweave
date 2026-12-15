@@ -291,20 +291,33 @@ export class Toolbar {
   /** The side button is down: the eraser shows as the tool until it lets go (Samsung Notes does the same). */
   setButtonHeld(held: boolean) {
     this.iwHeld = held;
-    this.signal.textContent = held ? "Button held · Eraser" : "";
-    this.signal.classList.toggle("is-on", held);
-    this.markTool();
+    this.showSignal();
+  }
+
+  /** The button was let go mid-scrub: the next touch still erases, so the eraser stays lit until it would not. */
+  setErasingMore(on: boolean) {
+    if (this.iwMore === on) return;
+    this.iwMore = on;
+    this.showSignal();
   }
 
   private iwHeld = false;
+  private iwMore = false;
+
+  private showSignal() {
+    this.signal.textContent = this.iwHeld ? "Button held · Eraser" : this.iwMore ? "Still erasing" : "";
+    this.signal.classList.toggle("is-on", this.iwHeld || this.iwMore);
+    this.markTool();
+  }
 
   private markTool() {
     const p = this.host.prefs();
-    const shown = this.iwHeld && this.host.input().barrel === "hold" ? "eraser" : p.tool;
+    const held = this.iwHeld || this.iwMore;
+    const shown = held && this.host.input().barrel === "hold" ? "eraser" : p.tool;
     for (const t of TOOL_NAMES) {
       const b = this.buttons.get(`tool-${t}`)!;
       b.classList.toggle("is-active", shown === t);
-      b.classList.toggle("is-held", this.iwHeld && shown === t && p.tool !== t);
+      b.classList.toggle("is-held", held && shown === t && p.tool !== t);
       b.setAttribute("aria-pressed", String(shown === t));
     }
   }

@@ -59,6 +59,10 @@ export type Action =
   | { type: "undo" }
   | { type: "redo" }
   | { type: "button"; held: boolean }
+  /** A button-held scrub went still: the button may have been let go, and the page is blind until the lift. */
+  | { type: "erase-stalled" }
+  /** The next touch carries on erasing if it comes before `until` (Infinity: whenever the nib lifts). */
+  | { type: "erase-more"; until: number }
   | { type: "side-tap" };
 
 export type InputPrefs = {
@@ -188,7 +192,7 @@ export class InputMachine {
   private tapTail = false;
   /** The last button-held stroke went blind before it ended: its lift arms `eraseUntil`. */
   private blindCatch = false;
-  /** A plain touch before this time carries on erasing. */
+  /** A plain touch before this time carries on erasing. Change it with keepErasing, so the page shows it. */
   private eraseUntil = -Infinity;
   private fingers = new Map<number, Finger>();
   private ignored = new Set<number>();
@@ -281,8 +285,9 @@ export class InputMachine {
       // First, before any test of what sent it: Android labels this menu as it likes
       // (a mouse menu on the tablet), and a catch left open would swallow the next tap.
       this.catchOpen = false;
-      if (this.blindCatch) this.eraseUntil = time + RESUME_MS;
-      return [];
+      const out: Action[] = [];
+      if (this.blindCatch) this.keepErasing(time + RESUME_MS, out);
+      return out;
     }
     if (kind === "touch" || !this.penSeen || !this.buttonOn) return [];
     if (time - this.lastMouse < MENU_QUIET_MS) return [];
@@ -312,6 +317,17 @@ export class InputMachine {
       return out;
     }
     return out;
+  }
+
+  /** The text catch's stroke stopped moving. The nib may be resting, or the button let go: they look the same. */
+  stalled(): Action[] {
+    const s = this.stroke;
+    return s && s.id === CATCH_ID && s.tool === "eraser" && !s.suspended ? [{ type: "erase-stalled" }] : [];
+  }
+
+  private keepErasing(until: number, out: Action[]) {
+    this.eraseUntil = until;
+    out.push({ type: "erase-more", until });
   }
 
   private eraserHeld(e: InputEvent) {
@@ -410,7 +426,9 @@ export class InputMachine {
           if (s.byMenu || s.byResume) out.push({ type: "button", held: false });
           if (e.phase === "up" && !tap && live && s.tool === "eraser") {
             if (s.id === CATCH_ID) this.blindCatch = e.time - s.lastMove >= BLIND_MS;
-            if (s.byResume || (s.id === CATCH_ID && this.blindCatch)) this.eraseUntil = e.time + RESUME_MS;
+            // A blind catch has ended for the page, not for the hand: the nib is still down until the menu says so.
+            if (s.id === CATCH_ID && this.blindCatch) this.keepErasing(Infinity, out);
+            else if (s.byResume) this.keepErasing(e.time + RESUME_MS, out);
           }
           this.stroke = undefined;
           this.lastContact = e.time;
@@ -781,11 +799,21 @@ export function bindPointer(
   doc.addEventListener("contextmenu", onStray, { capture: true });
   // A button-held stroke reaches the page only as a text selection: replay it as a pen stroke with the button down.
   const BUTTON_DRAG = CATCH_ID;
+  const catchEvent = (phase: Phase, x: number, y: number, time: number): InputEvent => ({
+    phase, id: BUTTON_DRAG, kind: "pen", x, y, pressure: 0, time, buttons: 0, button: -1, width: 1, height: 1,
+  });
   const unCatch = textCatch
     ? watchButtonDrags(el, textCatch.above, {
         enabled: () => machine.prefs.barrel !== "none",
         busy: () => pressed.size > 0,
-        lifted: (time) => void machine.contextMenu(time, "pen"),
+        lifted: (time) => {
+          const actions = machine.contextMenu(time, "pen");
+          if (actions.length) dispatch(actions, catchEvent("up", 0, 0, time));
+        },
+        stalled: (x, y, time) => {
+          const actions = machine.stalled();
+          if (actions.length) dispatch(actions, catchEvent("move", x, y, time));
+        },
         drag: (phase, x, y, time) => {
           const at = { x, y, pressure: 0.5, time };
           const send = (e: InputEvent) => {

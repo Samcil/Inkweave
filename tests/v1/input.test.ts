@@ -392,7 +392,7 @@ test("the menu at the lift of a button-held stroke is never a tap, however long 
     ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 1200) }),
     ev("pen", "leave", { id, buttons: 0 }),
   ]);
-  assert.deepEqual(m.contextMenu((clock += 4000), "mouse"), [], "the lift's menu, seconds later");
+  assert.deepEqual(types(m.contextMenu((clock += 4000), "mouse")), ["erase-more"], "the lift's menu, seconds later, is no tap");
   assert.deepEqual(types(m.contextMenu((clock += 2000), "mouse")), ["side-tap"], "the next lone menu is a tap again");
 });
 
@@ -469,9 +469,9 @@ test("letting the button go mid-scrub keeps the eraser for a touch straight afte
     ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 1200) }),
     ev("pen", "leave", { id, buttons: 0 }),
   ]);
-  assert.deepEqual(m.contextMenu((clock += 2500), "mouse"), [], "the lift");
+  assert.deepEqual(types(m.contextMenu((clock += 2500), "mouse")), ["erase-more"], "the lift");
   const again = run(m, [ev("pen", "down", { time: (clock += 300) }), ev("pen", "move", { buttons: 1, x: 160 }), ev("pen", "up", { time: (clock += 200) })]);
-  assert.deepEqual(types(again), ["button", "stroke-start", "stroke-move", "stroke-end", "button"]);
+  assert.deepEqual(types(again), ["button", "stroke-start", "stroke-move", "stroke-end", "button", "erase-more"]);
   assert.equal((again[1] as any).tool, "eraser", "a touch straight after the lift still erases");
   assert.deepEqual([(again[0] as any).held, (again[4] as any).held], [true, false], "and the toolbar shows the eraser while it does");
   const more = run(m, [ev("pen", "down", { time: (clock += 500) }), ev("pen", "up", { time: (clock += 100) })]);
@@ -553,4 +553,59 @@ test("reading mode: the pen and the mouse scroll the page and never write", () =
   assert.ok(!types(mouse).includes("stroke-start"));
   m.reading = false;
   assert.equal(types(m.handle(ev("pen", "down")))[0], "stroke-start", "writing again once reading ends");
+});
+
+// --- what the page shows while a let-go scrub can carry on ---------------------------
+
+/** A button-held scrub whose button was let go: the catch ends after 1.2 s of silence, the nib still down. */
+const blindScrub = (m: InputMachine) => {
+  run(m, [ev("pen", "down"), ev("pen", "up")]);
+  clock += 1000;
+  const id = -2;
+  return run(m, [
+    ev("pen", "down", { id, buttons: 3, button: 2 }),
+    ev("pen", "move", { id, buttons: 3, x: 150 }),
+    ev("pen", "move", { id, buttons: 3, x: 200 }),
+    ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 1200) }),
+    ev("pen", "leave", { id, buttons: 0 }),
+  ]);
+};
+const keeps = (a: any[]) => a.filter((q) => q.type === "erase-more").map((q) => q.until);
+
+test("the eraser stays shown for exactly as long as the next touch would erase", () => {
+  const m = new InputMachine();
+  const scrub = blindScrub(m);
+  assert.deepEqual(keeps(scrub), [Infinity], "until the lift, however long the nib stays down");
+  const at = (clock += 2500);
+  assert.deepEqual(m.contextMenu(at, "mouse"), [{ type: "erase-more", until: at + 800 }], "the lift starts the countdown");
+  const again = run(m, [ev("pen", "down", { time: at + 790 }), ev("pen", "up", { time: at + 900 })]);
+  assert.equal((again[1] as any).tool, "eraser", "just inside it");
+  assert.deepEqual(keeps(again), [at + 900 + 800], "and each erasing touch starts it again");
+  const late = m.handle(ev("pen", "down", { time: at + 900 + 801 }));
+  assert.equal((late[0] as any).tool, "primary", "just outside it, the pen writes");
+});
+
+test("a scrub held to the lift never keeps the eraser on show", () => {
+  const m = new InputMachine();
+  const id = -2;
+  const a = run(m, [
+    ev("pen", "down", { id, buttons: 3, button: 2 }),
+    ev("pen", "move", { id, buttons: 3, x: 150 }),
+    ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 20) }),
+    ev("pen", "leave", { id, buttons: 0 }),
+  ]);
+  assert.deepEqual(keeps(a), []);
+  assert.deepEqual(m.contextMenu((clock += 10), "mouse"), []);
+});
+
+test("a scrub that goes still says so once, and only while it is erasing", () => {
+  const m = new InputMachine();
+  assert.deepEqual(m.stalled(), [], "nothing down");
+  const id = -2;
+  run(m, [ev("pen", "down", { id, buttons: 3, button: 2 }), ev("pen", "move", { id, buttons: 3, x: 150 })]);
+  assert.deepEqual(types(m.stalled()), ["erase-stalled"]);
+  run(m, [ev("pen", "up", { id, buttons: 0, button: 2 }), ev("pen", "leave", { id, buttons: 0 })]);
+  assert.deepEqual(m.stalled(), [], "lifted");
+  run(m, [ev("pen", "down")]);
+  assert.deepEqual(m.stalled(), [], "an ordinary stroke resting is not a let-go button");
 });

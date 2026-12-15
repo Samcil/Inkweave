@@ -1557,6 +1557,23 @@
   opacity: calc(0.35 + 0.65 * var(--pull, 0));
   pointer-events: none;
 }
+/* Beside the nib when a button-held scrub goes still: how to carry on. */
+.iw-erase-more {
+  position: absolute;
+  z-index: 12;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--iw-bar);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  color: var(--iw-text);
+  font-size: 13px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.iw-erase-more[hidden] {
+  display: none;
+}
 .iw-pull-ring {
   width: 34px;
   height: 34px;

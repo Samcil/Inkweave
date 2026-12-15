@@ -29,10 +29,14 @@ export type ButtonDragOptions = {
    * labels it a mouse menu.
    */
   lifted(time: number): void;
+  /** The stroke has been still for STALL_MS: the nib is resting, or the button was let go and nothing more will come. */
+  stalled?(x: number, y: number, time: number): void;
 };
 
 /** Line height of the catch text, in CSS px: the vertical step of the stroke. */
 const LINE = 5;
+/** Still for this long is more than the turn at the end of a scrub. */
+const STALL_MS = 400;
 /** No movement for this long after the last step ends the stroke (the lift's menu normally does). */
 const IDLE_MS = 1200;
 /**
@@ -78,6 +82,7 @@ export function watchButtonDrags(host: HTMLElement, below: Element | null, opts:
 
   let active = false;
   let idle = 0;
+  let still = 0;
   let last = { x: 0, y: 0 };
   /** The selection's fixed end while a stroke runs: when it moves, the button was pressed again. */
   let anchor: { node: Node; offset: number } | undefined;
@@ -91,6 +96,7 @@ export function watchButtonDrags(host: HTMLElement, below: Element | null, opts:
   const clear = () => win.getSelection()?.removeAllRanges();
   const end = (time: number) => {
     win.clearTimeout(idle);
+    win.clearTimeout(still);
     if (!active) return;
     active = false;
     anchor = undefined;
@@ -122,7 +128,9 @@ export function watchButtonDrags(host: HTMLElement, below: Element | null, opts:
       opts.drag("move", p.x, p.y, ev.timeStamp);
     }
     win.clearTimeout(idle);
+    win.clearTimeout(still);
     idle = win.setTimeout(() => end(performance.now()), IDLE_MS);
+    still = win.setTimeout(() => opts.stalled?.(last.x, last.y, performance.now()), STALL_MS);
   };
   // The lift raises a context menu; heard first (capture) so the page's own menu handling sees the stroke already ended.
   const onMenu = (ev: Event) => {

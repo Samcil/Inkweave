@@ -126,6 +126,8 @@ export class InkCanvas implements ToolHost {
   private iwBeforeEraser?: EditorPrefs["tool"];
   private banner: HTMLDivElement;
   private pullEl: HTMLDivElement;
+  private eraseMore: HTMLDivElement;
+  private eraserTimer = 0;
   private dialog?: HTMLDivElement;
   private dialogRo?: ResizeObserver;
   private pages: PagesPanel;
@@ -210,6 +212,10 @@ export class InkCanvas implements ToolHost {
     this.pullEl.appendChild(ring);
     this.pullText = el(d, "span", "", this.pullEl);
     this.pullText.setAttribute("aria-live", "polite");
+    this.eraseMore = el(d, "div", "iw-erase-more", this.stage);
+    this.eraseMore.hidden = true;
+    this.eraseMore.setAttribute("role", "status");
+    this.eraseMore.textContent = "Lift and touch to keep erasing";
     const toolbar = (this.toolbar = new Toolbar(this.el, {
       prefs: () => this.prefs,
       setPrefs: (p) => this.setPrefs(p),
@@ -500,6 +506,7 @@ export class InkCanvas implements ToolHost {
   }
 
   destroy() {
+    clearTimeout(this.eraserTimer);
     if (this.recording) {
       clearInterval(this.recording.timer);
       this.recording.cancel();
@@ -580,12 +587,15 @@ export class InkCanvas implements ToolHost {
     for (const a of actions) {
       switch (a.type) {
         case "stroke-start":
+          if (a.tool === "primary") this.keepEraser(0);
+          this.eraseMore.hidden = true;
           this.stopInertia();
           this.setPull(0);
           this.startGesture(a.tool, a.at, a.kind);
           this.eraserRing(a.at);
           break;
         case "stroke-move":
+          this.eraseMore.hidden = true;
           this.moveGesture(a.samples, a.predicted);
           this.eraserRing(a.samples[a.samples.length - 1]);
           break;
@@ -644,6 +654,12 @@ export class InkCanvas implements ToolHost {
         case "side-tap":
           this.sideTap();
           break;
+        case "erase-stalled":
+          this.showEraseMore(e.x, e.y);
+          break;
+        case "erase-more":
+          this.keepEraser(a.until);
+          break;
       }
     }
     if (e.phase === "down") this.el.focus({ preventScroll: true });
@@ -661,6 +677,26 @@ export class InkCanvas implements ToolHost {
       const radius = next === "eraser" ? this.prefs.eraser.size : hover.radius;
       this.renderer.setOverlay({ ...this.renderer.overlay, hover: { ...hover, radius, eraser: next === "eraser" } });
     }
+  }
+
+  /**
+   * The side button was let go mid-scrub (or the nib is resting): Android tells the page nothing more until the
+   * lift, so say beside the nib how to go on. Both readings are true: lifting and touching again erases.
+   */
+  private showEraseMore(x: number, y: number) {
+    const w = this.renderer.width;
+    this.eraseMore.hidden = false;
+    this.eraseMore.style.left = `${Math.max(110, Math.min(w - 110, x))}px`;
+    this.eraseMore.style.top = `${y > 90 ? y - 56 : y + 40}px`;
+  }
+
+  /** Keep the eraser on show while the next touch would erase, so the toolbar never promises the pen too early. */
+  private keepEraser(until: number) {
+    clearTimeout(this.eraserTimer);
+    const left = until - performance.now();
+    this.toolbar.setErasingMore(left > 0);
+    if (left <= 0 || until !== Infinity) this.eraseMore.hidden = true;
+    if (left > 0 && until !== Infinity) this.eraserTimer = window.setTimeout(() => this.keepEraser(0), left);
   }
 
   /** Show the eraser's reach while it is pressed, not only while hovering. */

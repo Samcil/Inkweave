@@ -1233,12 +1233,21 @@ try {
     assert.equal(await select([[x - 380, y], [x - 370, y], [x - 350, y]]), "ok");
     assert.equal(await select([[x - 250, y], [x - 240, y], [x - 230, y]]), "ok", "the button pressed again across the line");
     assert.equal(await strokes(page), kept, "nothing erased across the gap");
-    // The scrub then went still (the button let go): a touch straight after the lift carries on erasing.
-    await page.waitForTimeout(400);
+    // The scrub then went still (the button let go): the page says how to go on, and a touch straight after the lift carries on erasing.
+    const more = page.locator(".iw-erase-more");
+    const lit = () => page.locator(".iw-btn.is-active.is-held").count();
+    await more.waitFor({ state: "visible", timeout: 2000 });
+    await page.screenshot({ path: `${shots}/erase-more.png` });
+    await page.waitForTimeout(1200);
+    assert.equal(await lit(), 1, "the catch gave up, the nib is still down: the eraser stays lit");
+    assert.equal(await more.isVisible(), true, "and so does the hint");
     await lift(x - 230, y);
+    assert.equal(await more.isVisible(), false, "the lift takes the hint away");
+    assert.equal(await lit(), 1, "the eraser is lit for as long as a touch would erase");
     await P.stroke(line(x - 300, y + 160, x - 200, y + 160, 6));
     assert.equal(await strokes(page), kept, "the touch after the lift erased, it left no ink");
     await page.waitForTimeout(1200);
+    assert.equal(await lit(), 0, "then the pen is back, and shown");
     await P.stroke(line(x - 300, y + 200, x - 200, y + 200, 6));
     assert.equal(await strokes(page), kept + 1, "after a pause the pen writes again");
     await context.close();
