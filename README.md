@@ -4,7 +4,7 @@ Write by hand in Obsidian with a stylus, the way you would in Samsung Notes, Not
 
 A notebook is an ordinary Markdown note. Handwriting you link to another note becomes a real `[[link]]`, so Obsidian's graph, backlinks, search, block embeds and sync work with your ink.
 
-> Status: 0.13.2 prototype. Every workflow below passes automated checks in Chrome and in the Obsidian 1.8.9 desktop app, and the main ones were checked on a Galaxy Tab S11 Ultra (Obsidian 1.15 for Android) with a real S Pen: writing, sideways strokes, the pages panel, lasso, Link and the graph. Holding the side button to erase is built to match Samsung Notes but not yet confirmed with a real S Pen: run the pen probe (below).
+> Status: 0.13.2 prototype. Every workflow below passes automated checks in Chrome and in the Obsidian 1.8.9 desktop app, and the main ones were checked on a Galaxy Tab S11 Ultra (Obsidian 1.15 for Android) with a real S Pen: writing, sideways strokes, the pages panel, lasso, Link and the graph. Holding the side button to erase matches Samsung Notes once the pen helper runs; that was checked on the tablet with a virtual pen and still needs confirming with a real S Pen.
 >
 > 0.6 notebooks use new lines (pen kinds, paper colours, pictures). Inkweave 0.5 opens such a notebook read-only rather than guess, so update every device that syncs the vault.
 
@@ -22,7 +22,7 @@ A notebook is an ordinary Markdown note. Handwriting you link to another note be
 | --- | --- |
 | Write with the pen | Fountain, Ballpoint, Pencil, Calligraphy or Marker; solid, dashed or dotted; any opacity |
 | Hold the side button | The toolbar shows the eraser; touch the page and drag to erase. Lift the pen and your tool comes back, as in Samsung Notes |
-| Let the side button go before lifting the pen | The eraser stays on: the ring says "Lift and touch to keep erasing". Lift, touch again within a second and carry on without the button. Pause for a moment and you are back to your pen. On Android, the stretch between letting go and lifting does not erase, because the system hides the pen from Obsidian until it lifts |
+| Let the side button go before lifting the pen | The eraser stays on: the ring says "Lift and touch to keep erasing". Lift, touch again within a second and carry on without the button. Pause for a moment and you are back to your pen. On Android, the stretch between letting go and lifting does not erase, because the system hides the pen from Obsidian until it lifts. **With the [pen helper](#the-pen-helper-android) running there is no gap**: it erases until you lift, and your tool is back at once |
 | Tap the page with the side button held | Picks up the eraser and keeps it, so you can erase as long as you like without holding anything; tap again to put it down. Nothing under the tap is erased. ⋮ → **Side button** → **Off** ignores the button |
 | Pause at the end of a stroke | Snaps to a line, rectangle, triangle or ellipse |
 | Draw a line, then its arrowhead as a second stroke | With Auto-fix shapes on, the two become one clean arrow (either order, within 4 seconds) |
@@ -48,6 +48,16 @@ Tap the active tool again for its options, as in Samsung Notes:
 The Pen and Highlighter buttons show the nib you chose, in its ink colour, so you can see what you are writing with before you touch the page.
 
 The **Auto-fix shapes** button (a circle and a diamond) snaps shapes as soon as the pen lifts: lines, arrows (straight, double and curved), arcs, angles, parabolas, sine waves, circles, semicircles, sectors, ellipses, rectangles, squares, rounded boxes, triangles, diamonds, kites, parallelograms, trapezoids, pentagons, hexagons, stars and hearts. A smooth curve that is none of those (a graph of a function, an S-curve) is redrawn as a least-squares cubic spline: it stays where you drew it but loses the hand's tremor. Zigzags and anything with corners stay as written. Strokes smaller than about 12 mm are never touched, so letters and digits stay as written. Off by default. The **⋯** menu has **Lock canvas** (fingers and the wheel stop scrolling and zooming, so a resting hand never moves the page; a lock appears in the strip, tap it to unlock), and sets what the side button does, whether fingers draw, two-finger tap gestures, where the toolbar docks (top, bottom, left, right or floating) and where the page bar sits (top or bottom). It also opens **Page template** and **Edit toolbar**: drag tools between "In the toolbar" and "More tools", or tap one to move it across; drag within the toolbar tray to reorder. The pen always stays. (The same button sits at the end of the pen strip.) Or drag either bar by its dotted grip, as in Samsung Notes: let go near an edge to dock, elsewhere to float. The **?** in the page bar opens the **Guide**: short animated lessons on maths to LaTeX, handwriting to text, graphs, shapes, shading, Change style, patterns, the side button, pages and AI agents (also the command "Inkweave: Open guide"). Black ink follows the theme, so it stays readable in dark mode.
+
+### The pen helper (Android)
+
+In Samsung Notes you can press the side button, start erasing, let the button go and carry on until you lift the pen. A page inside Obsidian can't do that alone: once the button is let go, Android's WebView tells it nothing until the lift ([Chromium bug 40241490](https://issues.chromium.org/issues/40241490)). The pen helper is a small script that runs on the tablet, reads the pen's own driver and tells Inkweave the rest.
+
+1. Connect the tablet to a computer with USB debugging (or Wireless debugging) on.
+2. Run `npm run tablet -- pen start`. **⋯ → Side button** then says "Pen helper is on".
+3. The cable can go, but leave debugging on. **The helper stops when the tablet restarts**: run the command again then. Without it, erasing works as before.
+
+It reads the pen only, never the keyboard or the touchscreen, and only while Obsidian is in front with a notebook open. It passes on only strokes that began with the side button held, stays inside the tablet, and answers only Inkweave, which holds a random key. `npm run tablet -- pen stop` ends it and removes it.
 
 ## Pages, paper and pictures
 
