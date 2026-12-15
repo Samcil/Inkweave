@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkweave: handwriting for Obsidian</title>
+<meta name="description" content="Write by hand in Obsidian with a stylus. Notebooks are Markdown notes, so ink can link to notes and join the graph. Watch the tablet tutorial and the vault tour.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306222e'/%3E%3Cpath d='M6 21c4-10 7-10 7-4s4 6 6 0 4-6 7-3' fill='none' stroke='%23ff2e7e' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f8);--card:light-dark(#ffffff,#0c3141);--line:light-dark(#b9dce8,#164a5e);--soft:light-dark(#3d5d6b,#9fc3d0);--hot:#ff2e7e;--link:light-dark(#b0105a,#ff7fb0)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);max-width:18ch}h2{font-size:clamp(22px,3vw,28px)}
+a{color:var(--link)}
+.wrap{max-width:1100px;margin:0 auto;padding:48px 20px}
+.lead{max-width:62ch;color:var(--soft);margin:14px 0 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:20px;margin-top:32px}
+.two a{display:block;color:inherit;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.two a:hover,.two a:focus-visible{border-color:var(--hot);outline:0;box-shadow:0 0 0 2px var(--hot)}
+.two img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top;background:#000}
+.two div{padding:18px 20px 20px}.two p{margin:8px 0 0;color:var(--soft)}
+footer{margin-top:32px;color:var(--soft)}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Write by hand in Obsidian</h1>
+  <p class="lead">Inkweave turns a Markdown note into a notebook for your stylus. Ink you link to a note becomes a real link, so your handwriting joins the graph, backlinks and search.</p>
+  <div class="two">
+    <a href="tutorial/">
+      <img src="tutorial/write.png" alt="Writing with a pen in an Inkweave notebook on a tablet" width="1280" height="800">
+      <div><h2>Learn the tools on a tablet</h2><p>Short recordings of writing, erasing, shapes, highlighting, the lasso, To text, To LaTeX and pages.</p></div>
+    </a>
+    <a href="tour/">
+      <img src="tour/graph.png" alt="Obsidian's graph with a handwritten notebook linked to typed notes" width="1280" height="800">
+      <div><h2>See it in a whole vault</h2><p>Handwriting with links, the graph, PDFs, tasks, daily notes, flashcards and AI agents.</p></div>
+    </a>
+  </div>
+  <footer>Install it and read the code on <a href="https://github.com/Samcil/Inkweave">GitHub</a>.</footer>
+</main>
+</body>
+</html>

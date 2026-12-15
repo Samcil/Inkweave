@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inkweave in an Obsidian vault</title>
 <meta name="claude:search" content="A video tour of Inkweave, a handwriting notebook plugin for Obsidian, working with the rest of a study vault: the graph, links and backlinks, Reading and Source mode, Tasks, tags, Bases, Dataview, Calendar daily notes, Templates, PDF annotation on a tablet, Excalidraw and Spaced Repetition flashcards. Plus maths, science and medicine workflows, AI agents through Copilot and Inkweave's MCP server, and a guide for people coming from Notability or Samsung Notes. A chapter list beside a large video player, then cards and tables.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306222e'/%3E%3Cpath d='M6 21c4-10 7-10 7-4s4 6 6 0 4-6 7-3' fill='none' stroke='%23ff2e7e' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -94,16 +95,19 @@ kbd{font:600 13px Inter,sans-serif;padding:1px 6px;border:1px solid var(--line);
     <p class="lead">Copilot for Obsidian (4.1.2, December 2026) calls itself the most-downloaded AI plugin for Obsidian. Version 4 runs a coding agent inside your vault: OpenCode, Claude Code or Codex. Inkweave ships an MCP server, a small program that gives any such agent tools for notebooks. Together, an agent can read your handwriting, write on a page and wire what it finds into the graph.</p>
     <div class="grid">
       <div class="card"><h3>What the agent can do</h3><ul>
-        <li><b>Read:</b> list notebooks, read each page's paper, typeset maths and linked ink (with each link's target note), and render a page to an image to read the handwriting itself.</li>
-        <li><b>Write:</b> handwriting, maths in your hand or typeset, shapes, new notebooks and pages.</li>
-        <li><b>Connect:</b> add Markdown to the notebook, so <code>[[links]]</code> and <code>#tags</code> it writes become edges in the graph and entries in backlinks.</li>
+        <li><b>Look:</b> see a page as a picture, find each word and figure on it, search the vault, and follow links and backlinks.</li>
+        <li><b>Write and draw:</b> handwriting, maths written or typeset, shapes, curves, highlights, shading and pictures.</li>
+        <li><b>Change:</b> erase, move, resize, copy and recolour ink, and undo what it did.</li>
+        <li><b>Connect:</b> turn ink into a link to a note, as lasso › Link to note does, and write Markdown with <code>[[links]]</code> and <code>#tags</code>. Both become edges in the graph.</li>
+        <li><b>Organise:</b> add, order and bookmark pages, use your templates, and bring in PDF pages to annotate.</li>
       </ul></div>
       <div class="card"><h3>Ask it things like</h3><ul>
         <li>"Read pages 1–4 of Lecture notebook and add a summary with links to the topic notes that exist."</li>
         <li>"Which topics in Maths/ have no handwritten working yet? Add a page for each with the question written at the top."</li>
         <li>"Check my working on page 7 against the handout and write corrections in the margin in red."</li>
+        <li>"Link every topic word I've written on page 2 to its note, and tell me which have no note yet."</li>
       </ul></div>
-      <div class="card"><h3>Not yet</h3><p>The agent can't tint ink into a link, as lasso › Link to note does, so linking a region is still yours. Agents run on desktop (Copilot's Agent needs local processes), and a notebook open on another device picks up the change when the file syncs.</p></div>
+      <div class="card"><h3>Keep it in bounds</h3><p>Add <code>--read-only</code> after the vault path to let an agent look and change nothing. It can't rename or delete notes: do that in Obsidian, which updates the links. Agents run on desktop (Copilot's Agent needs local processes), and a notebook open on another device picks up the change when the file syncs.</p></div>
     </div>
     <h3 style="margin-top:22px">Set it up</h3>
     <ol class="steps">
@@ -118,7 +122,7 @@ kbd{font:600 13px Inter,sans-serif;padding:1px 6px;border:1px solid var(--line);
       Do one or the other: Copilot warns that an agent given the same server twice sees every tool twice.</li>
       <li>Start a new chat (or press Reload on "settings changed") and ask it to list your notebooks.</li>
     </ol>
-    <p class="note">The server only touches <code>.md</code> files with <code>inkweave: notebook</code> inside the vault folder you give it. It writes atomically, checks every write reads back, and redoes its change if Obsidian saved the file in between. Prompts and anything the agent reads go to the model you chose (Anthropic, OpenAI, a local model…), not to Inkweave.</p>
+    <p class="note">The server stays inside the vault folder you give it, but it can read every note there, not only notebooks. It never deletes a note or overwrites one it was asked to create. It writes atomically, checks every write reads back, and redoes its change if Obsidian saved the file in between. Prompts and anything the agent reads go to the model you chose (Anthropic, OpenAI, a local model…), not to Inkweave.</p>
   </section>
 
   <section>
