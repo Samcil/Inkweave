@@ -4,7 +4,7 @@ Write by hand in Obsidian with a stylus, the way you would in Samsung Notes, Not
 
 A notebook is an ordinary Markdown note. Handwriting you link to another note becomes a real `[[link]]`, so Obsidian's graph, backlinks, search, block embeds and sync work with your ink.
 
-> Status: 0.13.2 prototype. Every workflow below passes automated checks in Chrome and in the Obsidian 1.8.9 desktop app, and the main ones were checked on a Galaxy Tab S11 Ultra (Obsidian 1.15 for Android) with a real S Pen: writing, sideways strokes, the pages panel, lasso, Link and the graph. Holding the side button to erase matches Samsung Notes once the pen helper runs; that was checked on the tablet with a virtual pen and still needs confirming with a real S Pen.
+> Status: 0.13.2 prototype. Every workflow below passes automated checks in Chrome and in the Obsidian 1.8.9 desktop app, and the main ones were checked on a Galaxy Tab S11 Ultra (Obsidian 1.15 for Android) with a real S Pen: writing, sideways strokes, the pages panel, lasso, Link and the graph. Holding the side button to erase matches Samsung Notes once the pen helper runs; confirmed on the tablet with a real S Pen.
 >
 > 0.6 notebooks use new lines (pen kinds, paper colours, pictures). Inkweave 0.5 opens such a notebook read-only rather than guess, so update every device that syncs the vault.
 
@@ -90,6 +90,8 @@ Insert a PDF's pages and study on them:
 ## Handwriting to text
 
 Lasso some handwriting and tap **To text** or **To LaTeX**. The selection is read, you can correct the result while the maths renders below it, and **Insert into note** adds it to the note's own Markdown, so Obsidian search finds it. For maths, **Place on page** swaps the handwriting for typeset maths in the same place (Obsidian's own MathJax; KaTeX in the browser demo). It is stored as LaTeX, moves and resizes with the lasso like a picture, and one undo brings the handwriting back. The note's text shows above the pages under **Note text**.
+
+**Note text is part of the note**, not of a page: it is the ordinary Markdown in the file, so it stays when you close the notebook, and the eraser and lasso don't reach it. Tap a paragraph or an equation there (or its pencil) to change or delete it; **Move to page** takes an equation out of the text and typesets it on the page, where the lasso moves and resizes it. **Undo** covers the note's text as well as the ink, until the notebook is closed or its file changes outside it. To change maths already on a page, lasso it and tap **Edit**.
 
 **To text needs no key**, as in Samsung Notes: the selected strokes (their coordinates, not a picture) go to Google's free handwriting input service (the one Google Input Tools uses), only when you tap the button. It needs an internet connection. It is an unofficial endpoint with no key or account, so Google could change it; if it stops working, switch To text to your AI provider in settings. The result says who read it.
 

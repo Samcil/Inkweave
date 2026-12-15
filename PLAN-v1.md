@@ -285,5 +285,16 @@ The user: lifting and touching again is close but not it. Hold the button, start
 - [x] Why no page can: Chromium's `StylusTextSelector` keeps the whole touch from pen-down and sends nothing once the button is up (read at the tablet's exact WebView version, 158.0.8127.92); no flag turns it off.
 - [x] The pen helper: `scripts/pen-helper.sh` on the tablet, `core/pen-stream.ts` (parse, rotate), `engine/pen-helper.ts` (one connection, window offset, retry), `HELPER_ID` in the input machine. Tests red, then green. Tablet, virtual pen: let go half way, 21 of 21 lines cut, no hint, a stroke 120 ms after the lift wrote.
 - [x] A Haiku 5.5 agent used the MCP server on a copy of the demo vault: 14 calls, no errors, about 1.6 cents. It could not tell what a grey box in a render was; `render_page` now lists them.
-- [ ] Real S Pen with the helper.
+- [x] Real S Pen with the helper: the user, same evening, "exactly what I wanted".
 - [ ] The helper needs a computer after each tablet restart. An Android app of our own around the engine would not (native code reads the button itself).
+
+### Same day, night: note text that can be changed
+
+The user: an equation put into the note could not be undone, tapped, edited or deleted, and it was unclear whether it was part of the document.
+
+- [x] Cause: the note's text belonged to the Obsidian view and undo to the canvas, so undo skipped the equation and took back ink. The canvas now owns both, and an undo step holds both.
+- [x] Tap a piece of Note text to edit it, delete it or move its maths to the page; a lasso on maths offers Edit. A new piece opens the panel and lights up, so it is seen to arrive.
+- [x] Found on the tablet: a notebook that had just arrived stayed as Markdown when Obsidian indexed it before its tab had finished opening. `routeLate` now waits for both; the Obsidian check makes the view slow in two ways (red, then green).
+- [x] Found by the Obsidian check: on Windows an agent's write failed (EPERM) if Obsidian had the file open at that moment. The server waits up to 1.6 s, and refuses if the file changed meanwhile.
+- [x] QA: 254 unit, 46 browser, 26 Obsidian (four runs in a row). Tablet, adb stylus on a scratch notebook: tap the equation, Move to page, undo; the file followed each time.
+- [ ] The Obsidian check's "image from this device" step once timed out waiting for the file picker; it did not recur in the last four runs. Cause unknown.
