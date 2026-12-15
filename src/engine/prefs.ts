@@ -23,12 +23,7 @@ export function validatePrefs(raw: unknown): EditorPrefs {
     pen: pen && validStyle(pen) && !isHighlighter(pen.pen) && HAND_PENS.includes(pen.pen) ? pen : d.pen,
     highlighter: hl && validStyle(hl) && isHighlighter(hl.pen) ? hl : d.highlighter,
     straighten: bool(p.straighten, d.straighten),
-    // 0.10 and earlier stored a "Straighten lines" switch: off meant freehand.
-    highlightMode: HIGHLIGHT_MODES.includes(p.highlightMode as HighlightMode)
-      ? (p.highlightMode as HighlightMode)
-      : (p as { highlightStraight?: unknown }).highlightStraight === false
-        ? "free"
-        : d.highlightMode,
+    highlightMode: HIGHLIGHT_MODES.includes(p.highlightMode as HighlightMode) ? (p.highlightMode as HighlightMode) : d.highlightMode,
     highlightFit: bool(p.highlightFit, d.highlightFit),
     eraser: {
       size: typeof eraser.size === "number" && eraser.size >= 4 && eraser.size <= 80 ? eraser.size : d.eraser.size,

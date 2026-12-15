@@ -85,9 +85,8 @@ test("auto also straightens a shaky swipe that jitters on every sample", () => {
   assert.ok(Math.max(...ys) - Math.min(...ys) < 0.6, `straight: ${Math.min(...ys)}..${Math.max(...ys)}`);
 });
 
-test("old settings migrate: the Straighten switch off means freehand", () => {
-  assert.equal(validatePrefs({ highlightStraight: false }).highlightMode, "free");
-  assert.equal(validatePrefs({ highlightStraight: true }).highlightMode, "auto");
+test("a stored highlighter mode is kept; anything else falls back to auto", () => {
   assert.equal(validatePrefs({ highlightMode: "straight" }).highlightMode, "straight");
+  assert.equal(validatePrefs({ highlightMode: "free" }).highlightMode, "free");
   assert.equal(validatePrefs({ highlightMode: "nonsense" }).highlightMode, "auto");
 });
