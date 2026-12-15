@@ -19,8 +19,8 @@ A notebook is an ordinary Markdown note. Handwriting you link to another note be
 | Do this | Result |
 | --- | --- |
 | Write with the pen | Fountain, Ballpoint, Pencil, Calligraphy or Marker; solid, dashed or dotted; any opacity |
-| Hold the side button | The toolbar shows the eraser; touch the page and drag to erase. You can let go of the button while the nib is down: it keeps erasing until you lift the pen, then your tool comes back, as in Samsung Notes |
-| Prefer a tap? | ⋮ → **Side button** → **Tap to switch**: a tap with the pen in the air picks up the eraser, another puts it down. **Off** ignores the button |
+| Hold the side button | The toolbar shows the eraser; touch the page and drag to erase. Lift the pen and your tool comes back, as in Samsung Notes |
+| Tap the page with the side button held | Picks up the eraser and keeps it, so you can erase as long as you like without holding anything; tap again to put it down. Nothing under the tap is erased. ⋮ → **Side button** → **Off** ignores the button |
 | Pause at the end of a stroke | Snaps to a line, rectangle, triangle or ellipse |
 | Draw a line, then its arrowhead as a second stroke | With Auto-fix shapes on, the two become one clean arrow (either order, within 4 seconds) |
 | One finger | Scroll (once a pen has been used; before that, fingers draw) |

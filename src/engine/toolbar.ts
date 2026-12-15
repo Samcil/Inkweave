@@ -1021,8 +1021,8 @@ export class Toolbar {
     menu("paper", "Page template", "The template and colour of this page or every page, and the scrolling direction.", () => this.openPaper());
     menu("grid", "Edit toolbar", "Arrange the toolbar: drag tools in, out or along.", () => this.openEditBar());
     el(this.doc, "div", "iw-section", panel, "Pen and touch");
-    choice(panel, "Side button", [["hold", "Hold to erase"], ["tap", "Tap to switch"], ["none", "Off"]], i.barrel, (barrel) => this.host.setInput({ barrel }));
-    el(this.doc, "p", "iw-help", panel, i.barrel === "tap" ? "Tap the side button with the nib in the air to pick up the eraser; tap again to put it down." : "Hold the side button and touch the page to erase. Lift the pen to get your tool back.");
+    choice(panel, "Side button", [["hold", "On"], ["none", "Off"]], i.barrel, (barrel) => this.host.setInput({ barrel }));
+    el(this.doc, "p", "iw-help", panel, i.barrel === "none" ? "The side button does nothing." : "Hold the side button and write to erase; lift the pen to get your tool back. Or tap the page with the button held to pick up the eraser, and tap again to put it down.");
     choice(panel, "Finger draws", [["auto", "Until pen"], ["always", "Always"], ["never", "Never"]], i.fingerDraws, (fingerDraws) => this.host.setInput({ fingerDraws }));
     toggle(panel, "Lock canvas", p.lockCanvas, (lockCanvas) => {
       this.host.setPrefs({ lockCanvas });

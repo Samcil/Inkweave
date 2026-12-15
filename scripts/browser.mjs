@@ -1099,7 +1099,7 @@ try {
     }
   });
 
-  await step("side button, as in Samsung Notes: hold shows the eraser, erasing lasts until the pen lifts, then the tool comes back; tap mode toggles", async () => {
+  await step("side button, as in Samsung Notes: hold shows the eraser, erasing lasts until the pen lifts, then the tool comes back; a tap toggles (no setting)", async () => {
     const { page, cdp, stage, context } = await open({ width: 1280, height: 800 });
     const P = pen(cdp);
     const tool = () => state(page, () => window.inkweave.canvas.prefs.tool);
@@ -1127,6 +1127,13 @@ try {
     // Samsung's WebView (Obsidian 1.15 on the tablet): a stroke with the button held arrives only as a
     // text selection over the page's catch layer, then a context menu after the lift. Replay that here.
     await page.waitForTimeout(900);
+    // The layer covers its host exactly (it must never grow with its own text).
+    const catchBox = await page.evaluate(() => {
+      const l = document.querySelector(".iw-pen-catch");
+      const a = l.getBoundingClientRect(), h = l.parentElement.getBoundingClientRect();
+      return { dw: Math.abs(a.width - h.width), dh: Math.abs(a.height - h.height), chars: l.textContent.length };
+    });
+    assert.ok(catchBox.dw < 1 && catchBox.dh < 1 && catchBox.chars <= 400_000, `catch layer sized to its host: ${JSON.stringify(catchBox)}`);
     const select = (pts) =>
       page.evaluate(async (pts) => {
         const at = ([px, py]) => document.caretRangeFromPoint(px, py);
@@ -1154,12 +1161,29 @@ try {
     assert.ok(after.taken, "the page keeps the menu that ends the stroke");
     assert.equal(after.left, "", "the selection is cleared, so no handles are left on the page");
     assert.equal(await shown(), "Pen", "the tool comes back at the lift");
-    // The menu after the lift arms nothing: the next stroke writes.
+    // The lift's menu armed nothing. A lone menu later is a button tap (Android reports a quick
+    // tap on the glass with the button held only as a menu): the eraser is picked up where you
+    // can see it, and the next tap puts it down.
     await page.waitForTimeout(900);
-    assert.ok((await lift(x + 300, y + 200)).taken, "a menu in the air");
-    assert.equal(await shown(), "Pen", "it does not show the eraser");
+    assert.ok((await lift(x + 300, y + 200)).taken, "a lone menu in the air");
+    assert.equal(await shown(), "Eraser", "a tap picks up the eraser, visibly");
+    await page.waitForTimeout(900);
+    await lift(x + 300, y + 200);
+    assert.equal(await shown(), "Pen", "the next tap puts it down");
     await P.stroke(line(x - 200, y + 160, x + 200, y + 160));
     assert.equal(await strokes(page), 7, "the next stroke writes");
+    // A tap on the glass with the button held starts a tiny catch selection: still a tap, and the
+    // ink under the nib survives (the touch is taken back).
+    await page.waitForTimeout(900);
+    assert.equal(await select([[x, y + 160], [x + 2, y + 160]]), "ok");
+    await lift(x + 2, y + 160);
+    assert.equal(await tool(), "eraser", "a button-held tap on the page picks up the eraser");
+    assert.equal(await strokes(page), 7, "and erases nothing under it");
+    await page.waitForTimeout(900);
+    assert.equal(await select([[x, y + 160], [x + 2, y + 160]]), "ok");
+    await lift(x + 2, y + 160);
+    assert.equal(await tool(), "pen", "a second tap puts it down");
+    assert.equal(await strokes(page), 7);
     // A long press with a finger also selects: it is not the button.
     await page.waitForTimeout(900);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + 350, y: y + 220 }] });
@@ -1175,10 +1199,8 @@ try {
       return e.defaultPrevented;
     });
     assert.equal(rightClick, false, "an ordinary right-click outside the page is not taken");
-    // Tap mode, chosen in More options: a tap in the air switches to the eraser and back.
-    await btn(page, "More options").click();
-    await page.locator(".iw-panel").getByRole("radio", { name: "Tap to switch" }).click();
-    await page.keyboard.press("Escape");
+    // A quick press with the nib in the air (pens that report hover) switches to the eraser and back.
+    await page.waitForTimeout(900);
     await page.getByRole("toolbar", { name: "Ink tools" }).getByRole("button", { name: "Highlighter", exact: true }).click();
     await page.keyboard.press("Escape");
     assert.equal(await tool(), "highlighter");
@@ -1193,13 +1215,32 @@ try {
     await page.waitForTimeout(900);
     await tap();
     assert.equal(await tool(), "highlighter", "second tap goes back to the tool it left");
-    // In tap mode a context menu counts as one tap, once per press.
+    // A context menu counts as one tap, once per press.
     await page.waitForTimeout(900);
     assert.ok((await lift(x + 300, y + 200)).taken, "the page keeps the context menu");
     assert.equal(await tool(), "eraser");
     await lift(x + 300, y + 200);
     assert.equal(await tool(), "eraser", "a second menu for the same press is ignored");
     await page.screenshot({ path: `${shots}/side-tap-eraser.png` });
+    // On the tablet, letting the button go mid-stroke blinds the page until the lift (Chromium shows
+    // the pen only as a selection, which then stops). Pressing it again starts a new selection
+    // elsewhere: a new stroke, never a straight cut across the gap.
+    await btn(page, "Pen").click();
+    await page.keyboard.press("Escape");
+    await P.stroke(line(x - 300, y - 100, x - 300, y + 100));
+    const kept = await strokes(page);
+    await page.waitForTimeout(900);
+    assert.equal(await select([[x - 380, y], [x - 370, y], [x - 350, y]]), "ok");
+    assert.equal(await select([[x - 250, y], [x - 240, y], [x - 230, y]]), "ok", "the button pressed again across the line");
+    assert.equal(await strokes(page), kept, "nothing erased across the gap");
+    // The scrub then went still (the button let go): a touch straight after the lift carries on erasing.
+    await page.waitForTimeout(400);
+    await lift(x - 230, y);
+    await P.stroke(line(x - 300, y + 160, x - 200, y + 160, 6));
+    assert.equal(await strokes(page), kept, "the touch after the lift erased, it left no ink");
+    await page.waitForTimeout(1200);
+    await P.stroke(line(x - 300, y + 200, x - 200, y + 200, 6));
+    assert.equal(await strokes(page), kept + 1, "after a pause the pen writes again");
     await context.close();
   });
 

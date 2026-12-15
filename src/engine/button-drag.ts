@@ -6,6 +6,10 @@
 // selectable text: while such a drag runs, the selection's moving end is
 // under the nib, and following it gives the stroke as it is drawn.
 //
+// Letting the button go mid-stroke stops the selection until the lift; pressing
+// it again starts a new one (a new anchor) where the nib is then. That is a
+// new stroke: joining the two would erase a straight line across the gap.
+//
 // A selection is taken as the pen only when no pointer is down (a finger's
 // long press arrives with pointer events first) and it lies wholly in the
 // layer (select-all from the keyboard starts elsewhere).
@@ -13,18 +17,30 @@
 export type ButtonDragPhase = "down" | "move" | "up";
 
 export type ButtonDragOptions = {
-  /** Only in "hold to erase": other modes leave the drag alone. */
+  /** Only while the side button is on: off leaves the drag alone. */
   enabled(): boolean;
   /** A pen or finger is down: the selection is a long press, not the button. */
   busy(): boolean;
   /** Called with page-area coordinates (CSS px from the host's corner). */
   drag(phase: ButtonDragPhase, x: number, y: number, time: number): void;
+  /**
+   * The lift's context menu ended the stroke. Only this listener is sure to hear it: Android
+   * aims it at whatever is under the pen (on the tablet, the editor around the page) and
+   * labels it a mouse menu.
+   */
+  lifted(time: number): void;
 };
 
 /** Line height of the catch text, in CSS px: the vertical step of the stroke. */
 const LINE = 5;
 /** No movement for this long after the last step ends the stroke (the lift's menu normally does). */
 const IDLE_MS = 1200;
+/**
+ * Most characters the layer holds: a 4K screen at 4 px glyphs needs ~250k.
+ * A guard: if the layer ever lost its styles it would grow with its text,
+ * and its text with it, until the browser ran out of memory.
+ */
+const MAX_TEXT = 400_000;
 
 /**
  * Put the catch layer in `host`, just above `below` (the canvases, which let
@@ -53,7 +69,7 @@ export function watchButtonDrags(host: HTMLElement, below: Element | null, opts:
     const w = Math.max(1, g.width || 4);
     // Where a caret's box sits relative to its line's middle (the glyph may be taller than the line).
     if (g.height) shift = g.top + g.height / 2 - (r.top + LINE / 2);
-    const need = (Math.ceil(r.width / w) + 2) * (Math.ceil(r.height / LINE) + 2);
+    const need = Math.min(MAX_TEXT, (Math.ceil(r.width / w) + 2) * (Math.ceil(r.height / LINE) + 2));
     if (text.data.length !== need) text.data = "x".repeat(need);
   };
   fill();
@@ -63,6 +79,8 @@ export function watchButtonDrags(host: HTMLElement, below: Element | null, opts:
   let active = false;
   let idle = 0;
   let last = { x: 0, y: 0 };
+  /** The selection's fixed end while a stroke runs: when it moves, the button was pressed again. */
+  let anchor: { node: Node; offset: number } | undefined;
   const point = (node: Node, offset: number) => {
     const caret = d.createRange();
     caret.setStart(node, offset);
@@ -75,6 +93,7 @@ export function watchButtonDrags(host: HTMLElement, below: Element | null, opts:
     win.clearTimeout(idle);
     if (!active) return;
     active = false;
+    anchor = undefined;
     opts.drag("up", last.x, last.y, time);
     clear();
   };
@@ -89,8 +108,10 @@ export function watchButtonDrags(host: HTMLElement, below: Element | null, opts:
       clear();
       return;
     }
-    if (!active) {
+    const moved = anchor && (anchor.node !== sel.anchorNode || anchor.offset !== sel.anchorOffset);
+    if (!active || moved) {
       active = true;
+      anchor = { node: sel.anchorNode, offset: sel.anchorOffset };
       const start = point(sel.anchorNode, sel.anchorOffset);
       opts.drag("down", start.x, start.y, ev.timeStamp);
       last = start;
@@ -107,7 +128,10 @@ export function watchButtonDrags(host: HTMLElement, below: Element | null, opts:
   const onMenu = (ev: Event) => {
     if (!active) return;
     ev.preventDefault();
+    // Spent here: no other handler should take it for a menu, or for a tap of the button.
+    ev.stopPropagation();
     end(ev.timeStamp);
+    opts.lifted(ev.timeStamp);
   };
   // A new touch also ends it (a missed menu must not leave the eraser on).
   const onDown = (ev: Event) => end(ev.timeStamp);

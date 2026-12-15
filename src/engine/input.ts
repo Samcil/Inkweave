@@ -11,13 +11,16 @@
 // appear. A press with the nib in the air can also arrive as pointerdown with
 // button 2 and no pressure: that is the side button, not the nib.
 //
-// Hold mode (the default, as in Samsung Notes): while the side button is held
-// the eraser is the tool; touching down erases, and the erase lasts until the
-// nib lifts even if the button is let go; then the tool in use comes back.
-// Tap mode: a quick press and release with the nib in the air is a "side-tap"
-// that switches to the eraser and back. Android's WebView may report the
-// button only as a context menu; contextMenu() turns that into the same thing
-// when no pointer event already did.
+// The side button does two things, with no setting to choose between them:
+// - Hold (as in Samsung Notes): while it is held the eraser is the tool;
+//   touching down erases, and the erase lasts until the nib lifts even if the
+//   button is let go; then the tool in use comes back.
+// - Tap: a quick press with the nib in the air, or a quick tap on the glass
+//   with the button held, is a "side-tap": it picks up the eraser, and the
+//   next one puts it down. A tap on the glass is taken back (nothing erased).
+// Android's WebView may report the button only as a context menu;
+// contextMenu() turns that into the same thing when nothing else did. Off
+// ("none") ignores the button.
 import { watchButtonDrags } from "./button-drag";
 
 export type PointerKind = "pen" | "touch" | "mouse";
@@ -65,8 +68,8 @@ export type InputPrefs = {
   palmSize: number;
   /** Two-finger tap undo, three-finger tap redo. */
   tapGestures: boolean;
-  /** The pen's side button: hold to erase (Samsung Notes), tap to switch to the eraser and back, or nothing. */
-  barrel: "hold" | "tap" | "none";
+  /** The pen's side button: on ("hold": hold to erase, tap to switch to the eraser and back) or off. */
+  barrel: "hold" | "none";
   /**
    * How pen pressure maps to width. Tablets differ: an S Pen writing normally
    * reads 0.2-0.5, where 0.5 is a full-width line. Off draws an even width.
@@ -82,11 +85,10 @@ export const DEFAULT_INPUT: InputPrefs = {
   pressure: "normal",
 };
 
-const BARREL_MODES = ["hold", "tap", "none"] as const;
+const BARREL_MODES = ["hold", "none"] as const;
 
-/** A stored side-button setting, read leniently. "eraser" (before 0.12) and "both" (0.12) held to erase. */
+/** A stored side-button setting, read leniently: anything unknown is the default. */
 export function barrelMode(raw: unknown): InputPrefs["barrel"] {
-  if (raw === "eraser" || raw === "both") return "hold";
   return (BARREL_MODES as readonly unknown[]).includes(raw) ? (raw as InputPrefs["barrel"]) : DEFAULT_INPUT.barrel;
 }
 
@@ -110,7 +112,17 @@ const TAP_MS = 320,
   /** Longest press of the side button that still counts as a tap. */
   SIDE_TAP_MS = 600,
   /** A context menu this soon after a stroke or a counted press belongs to it. */
-  MENU_QUIET_MS = 800;
+  MENU_QUIET_MS = 800,
+  /**
+   * A button-held stroke from the text catch that was still this long before it ended went
+   * blind there: Chromium stops reporting the pen once the button is let go mid-stroke.
+   */
+  BLIND_MS = 150,
+  /** After such a stroke lifts, a touch this soon carries on erasing (and so does the one after it). */
+  RESUME_MS = 800;
+
+/** The pointer id of strokes replayed from the text catch (see button-drag.ts). */
+export const CATCH_ID = -2;
 
 type ActiveStroke = {
   id: number;
@@ -122,6 +134,16 @@ type ActiveStroke = {
   byMenu: boolean;
   startTime: number;
   moves: number;
+  /** Erasing because the button was held as the nib touched: a short, still touch is a tap instead. */
+  byBarrel: boolean;
+  /** Erasing because it carries on a button-held scrub that went blind (see RESUME_MS). */
+  byResume: boolean;
+  /** When the nib last moved. */
+  lastMove: number;
+  x0: number;
+  y0: number;
+  /** Farthest the nib got from where it touched down, in CSS px. */
+  travel: number;
 };
 
 type Finger = { x: number; y: number; sx: number; sy: number };
@@ -159,6 +181,15 @@ export class InputMachine {
   private lastEvent?: InputEvent;
   private lastContact = -Infinity;
   private lastPress = -Infinity;
+  private lastMouse = -Infinity;
+  /** A stroke came from the text catch and its context menu (Android's sign of the lift) has not arrived yet. */
+  private catchOpen = false;
+  /** A text-catch stroke that is the tail of a button tap just counted: ignored to its end. */
+  private tapTail = false;
+  /** The last button-held stroke went blind before it ended: its lift arms `eraseUntil`. */
+  private blindCatch = false;
+  /** A plain touch before this time carries on erasing. */
+  private eraseUntil = -Infinity;
   private fingers = new Map<number, Finger>();
   private ignored = new Set<number>();
   private tap?: { start: number; max: number; moved: number; panned: boolean };
@@ -187,6 +218,17 @@ export class InputMachine {
 
   handle(e: InputEvent): Action[] {
     const out: Action[] = [];
+    if (e.id === CATCH_ID) {
+      // Android may send a tap's menu first and its selection after: that selection is the
+      // same tap, so it must not erase, nor wait for a lift menu that already came.
+      // A second "down" while the catch's stroke is live is the button pressed again mid-stroke.
+      const repress = this.stroke?.id === CATCH_ID && !this.stroke.suspended;
+      if (e.phase === "down" && !repress && e.time - this.lastPress <= SIDE_TAP_MS) this.tapTail = true;
+      if (this.tapTail) {
+        if (e.phase === "leave" || e.phase === "cancel") this.tapTail = false; // the catch ends with up, then leave
+        return out;
+      }
+    }
     if (this.reading) {
       // A pen or mouse reads like a finger; its size is not a palm's.
       const id = e.kind === "touch" ? e.id : -1000 - e.id;
@@ -209,12 +251,8 @@ export class InputMachine {
     return { ...one(e), samples: e.samples?.map(one), predicted: e.predicted?.map(one) };
   }
 
-  private get holdErases() {
-    return this.prefs.barrel === "hold";
-  }
-
-  private get tapSwitches() {
-    return this.prefs.barrel === "tap";
+  private get buttonOn() {
+    return this.prefs.barrel !== "none";
   }
 
   /** The side button changed: start a press, or finish one and decide if it was a tap. */
@@ -228,7 +266,7 @@ export class InputMachine {
     }
     const p = this.press;
     this.press = undefined;
-    if (p && !p.touched && time - p.at <= SIDE_TAP_MS && this.tapSwitches) out.push({ type: "side-tap" });
+    if (p && !p.touched && time - p.at <= SIDE_TAP_MS && this.buttonOn) out.push({ type: "side-tap" });
   }
 
   /**
@@ -238,20 +276,27 @@ export class InputMachine {
    * pointer events already counted are ignored.
    */
   contextMenu(time: number, kind: PointerKind): Action[] {
-    if (kind === "touch" || !this.penSeen) return [];
-    if (this.holdErases) return this.menuHold(time);
-    if (!this.tapSwitches) return [];
-    if (this.stroke || this.barrelHeld || this.airPress !== undefined) return [];
+    if (this.catchOpen) {
+      // The lift of a button-held stroke, however long after it the menu comes.
+      // First, before any test of what sent it: Android labels this menu as it likes
+      // (a mouse menu on the tablet), and a catch left open would swallow the next tap.
+      this.catchOpen = false;
+      if (this.blindCatch) this.eraseUntil = time + RESUME_MS;
+      return [];
+    }
+    if (kind === "touch" || !this.penSeen || !this.buttonOn) return [];
+    if (time - this.lastMouse < MENU_QUIET_MS) return [];
+    if (this.stroke) return this.menuHold(time);
+    if (this.barrelHeld || this.airPress !== undefined) return [];
     if (time - this.lastContact < MENU_QUIET_MS || time - this.lastPress < MENU_QUIET_MS) return [];
     this.lastPress = time;
     return [{ type: "side-tap" }];
   }
 
   /**
-   * Hold mode: a context menu during a stroke turns the rest of it into an
-   * erase. In the air it does nothing: on Samsung's WebView it comes after a
-   * button-held stroke has lifted (the text catch drew that stroke), so
-   * arming the next touch would make a normal stroke erase.
+   * A context menu during a stroke turns the rest of it into an erase. (In
+   * the air it never arms the next touch: after a button-held stroke it is
+   * that stroke's lift, and alone it is a tap, which switches tools openly.)
    */
   private menuHold(time: number): Action[] {
     if (this.barrelHeld || this.airPress !== undefined) return [];
@@ -271,7 +316,7 @@ export class InputMachine {
 
   private eraserHeld(e: InputEvent) {
     const barrel =
-      this.holdErases &&
+      this.buttonOn &&
       (!!(e.buttons & BARREL) || (e.phase === "down" && e.button === 2));
     return { barrel, end: !!(e.buttons & ERASER_END) || (e.phase === "down" && e.button === 5) };
   }
@@ -294,11 +339,11 @@ export class InputMachine {
         // The nib came down with the button still held.
         this.airPress = undefined;
         const { barrel, end } = this.eraserHeld({ ...e, phase: "down", button: 2 });
-        this.begin(e, barrel || end ? "eraser" : "primary", out);
+        this.begin(e, barrel || end ? "eraser" : "primary", out, barrel && !end);
         return;
       }
       if (e.phase === "move") {
-        out.push({ type: "hover", at: point(e), eraser: this.holdErases });
+        out.push({ type: "hover", at: point(e), eraser: this.buttonOn });
         return;
       }
       if (e.phase === "up" || e.phase === "cancel" || e.phase === "leave") {
@@ -314,8 +359,14 @@ export class InputMachine {
     switch (e.phase) {
       case "down": {
         if (s) this.finish(out, s.kind === "pen" ? "stroke-end" : "stroke-cancel");
+        // A real touch: any earlier catch stroke has lifted, menu or not.
+        this.catchOpen = e.id === CATCH_ID;
         const { barrel, end } = this.eraserHeld(e);
-        this.begin(e, barrel || end ? "eraser" : "primary", out);
+        // Still erasing from a scrub whose button was let go: the page never saw the rest of it.
+        const resume = !barrel && !end && e.id !== CATCH_ID && e.time <= this.eraseUntil;
+        if (resume) out.push({ type: "button", held: true });
+        this.begin(e, barrel || end || resume ? "eraser" : "primary", out, barrel && !end);
+        this.stroke!.byResume = resume;
         return;
       }
       case "move": {
@@ -336,6 +387,8 @@ export class InputMachine {
         }
         // Letting go of the button mid-erase keeps erasing until the nib lifts.
         s.moves++;
+        s.lastMove = e.time;
+        s.travel = Math.max(s.travel, Math.hypot(e.x - s.x0, e.y - s.y0));
         out.push({
           type: "stroke-move",
           samples: e.samples ?? [point(e)],
@@ -346,9 +399,19 @@ export class InputMachine {
       case "up":
       case "cancel":
         if (s && s.id === e.id) {
-          if (!s.suspended)
-            this.finish(out, e.phase === "up" ? "stroke-end" : "stroke-cancel");
-          if (s.byMenu) out.push({ type: "button", held: false });
+          const tap = e.phase === "up" && s.byBarrel && !s.suspended && e.time - s.startTime <= SIDE_TAP_MS && s.travel <= TAP_SLOP;
+          const live = !s.suspended;
+          if (live) this.finish(out, e.phase === "up" && !tap ? "stroke-end" : "stroke-cancel");
+          if (tap) {
+            out.push({ type: "side-tap" });
+            this.lastPress = e.time;
+            this.press = undefined;
+          }
+          if (s.byMenu || s.byResume) out.push({ type: "button", held: false });
+          if (e.phase === "up" && !tap && live && s.tool === "eraser") {
+            if (s.id === CATCH_ID) this.blindCatch = e.time - s.lastMove >= BLIND_MS;
+            if (s.byResume || (s.id === CATCH_ID && this.blindCatch)) this.eraseUntil = e.time + RESUME_MS;
+          }
           this.stroke = undefined;
           this.lastContact = e.time;
         }
@@ -364,7 +427,7 @@ export class InputMachine {
     }
   }
 
-  private begin(e: InputEvent, tool: StrokeTool, out: Action[]) {
+  private begin(e: InputEvent, tool: StrokeTool, out: Action[], byBarrel = false) {
     if (this.press) this.press.touched = true;
     this.stroke = {
       id: e.id,
@@ -374,6 +437,12 @@ export class InputMachine {
       byMenu: false,
       startTime: e.time,
       moves: 0,
+      byBarrel,
+      byResume: false,
+      lastMove: e.time,
+      x0: e.x,
+      y0: e.y,
+      travel: 0,
     };
     out.push({ type: "stroke-start", tool, at: point(e), kind: e.kind });
   }
@@ -521,6 +590,7 @@ export class InputMachine {
   // --- mouse -----------------------------------------------------------------
 
   private mouse(e: InputEvent, out: Action[]) {
+    this.lastMouse = e.time;
     const s = this.stroke;
     switch (e.phase) {
       case "down":
@@ -710,11 +780,12 @@ export function bindPointer(
   boundMachines.add(machine);
   doc.addEventListener("contextmenu", onStray, { capture: true });
   // A button-held stroke reaches the page only as a text selection: replay it as a pen stroke with the button down.
-  const BUTTON_DRAG = -2;
+  const BUTTON_DRAG = CATCH_ID;
   const unCatch = textCatch
     ? watchButtonDrags(el, textCatch.above, {
-        enabled: () => machine.prefs.barrel === "hold",
+        enabled: () => machine.prefs.barrel !== "none",
         busy: () => pressed.size > 0,
+        lifted: (time) => void machine.contextMenu(time, "pen"),
         drag: (phase, x, y, time) => {
           const at = { x, y, pressure: 0.5, time };
           const send = (e: InputEvent) => {

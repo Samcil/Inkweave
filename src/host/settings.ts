@@ -57,10 +57,10 @@ export class InkweaveSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName("Pen").setHeading();
     new Setting(containerEl)
       .setName("Side button")
-      .setDesc("Hold to erase (as in Samsung Notes): while the pen's side button is held the eraser is your tool; touch down to erase, let go of the button whenever you like, and lift the pen to get your tool back. Tap to switch: a tap with the nib in the air picks up the eraser, the next tap puts it down. On Samsung tablets, turn off Settings → Advanced features → S Pen → Air command → \"Open Air command with Pen button\" first, or Samsung opens its menu instead.")
+      .setDesc("Hold to erase (as in Samsung Notes): while the pen's side button is held the eraser is your tool; touch down to erase and lift the pen to get your tool back. Tap to keep it: tap the page with the button held (or press it quickly in the air, on pens that report that) to pick up the eraser; the next tap puts it down. On Samsung tablets, turn off Settings → Advanced features → S Pen → Air command → \"Open Air command with Pen button\" first, or Samsung opens its menu instead.")
       .addDropdown((d) =>
         d
-          .addOptions({ hold: "Hold to erase", tap: "Tap to switch to the eraser", none: "Do nothing" })
+          .addOptions({ hold: "Hold or tap for the eraser", none: "Do nothing" })
           .setValue(s.input.barrel)
           .onChange((v) => this.plugin.updateSettings({ input: { ...this.plugin.settings.input, barrel: v as InputPrefs["barrel"] } })),
       );

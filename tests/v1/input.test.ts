@@ -43,7 +43,7 @@ test("holding the side button before touching erases, and releasing it shows but
   const a = run(m, [
     ev("pen", "move", { buttons: 2 }), // hover with button held
     ev("pen", "down", { buttons: 3, button: 0 }),
-    ev("pen", "move", { buttons: 3 }),
+    ev("pen", "move", { buttons: 3, x: 140 }), // a scrub: a still touch would be a tap
     ev("pen", "up", { buttons: 2 }),
     ev("pen", "move", { buttons: 0 }), // button released in the air
   ]);
@@ -81,9 +81,9 @@ test("releasing the button mid-erase keeps erasing until the pen lifts (Samsung 
   const m = new InputMachine();
   const a = run(m, [
     ev("pen", "down", { buttons: 3 }),
-    ev("pen", "move", { buttons: 3 }),
-    ev("pen", "move", { buttons: 1 }),
-    ev("pen", "move", { buttons: 1 }),
+    ev("pen", "move", { buttons: 3, x: 140 }),
+    ev("pen", "move", { buttons: 1, x: 150 }),
+    ev("pen", "move", { buttons: 1, x: 160 }),
     ev("pen", "up"),
     ev("pen", "down"),
   ]);
@@ -246,13 +246,15 @@ test("the pressure feel never touches fingers or the mouse", () => {
 
 const hover = (buttons: number, o: Partial<InputEvent> = {}) => ev("pen", "move", { buttons, pressure: 0, ...o });
 
-const tapMode = () => new InputMachine({ ...DEFAULT_INPUT, barrel: "tap" });
+// One behaviour, no modes (2026-12-15, the user's call): hold the button to
+// erase while held, or tap it to pick up the eraser until the next tap.
+const tapMode = () => new InputMachine();
 
-test("the side button holds the eraser by default, like Samsung Notes", () => {
+test("the side button is on by default: a quick press in the air switches to the eraser", () => {
   assert.equal(DEFAULT_INPUT.barrel, "hold");
   const m = new InputMachine();
   const a = run(m, [hover(0), hover(2), hover(2), hover(0)]);
-  assert.deepEqual(types(a).filter((t) => t === "button" || t === "side-tap"), ["button", "button"], "a press in the air shows the eraser and puts it back: no toggle");
+  assert.deepEqual(types(a).filter((t) => t === "button" || t === "side-tap"), ["button", "button", "side-tap"]);
 });
 
 test("tapping the side button while hovering switches tools, once", () => {
@@ -279,7 +281,7 @@ test("pressing in the air then touching down erases rather than tapping", () => 
     hover(0),
     ev("pen", "down", { buttons: 2, button: 2, pressure: 0 }),
     ev("pen", "move", { buttons: 2, pressure: 0.4 }),
-    ev("pen", "move", { buttons: 2, pressure: 0.4 }),
+    ev("pen", "move", { buttons: 2, pressure: 0.4, x: 140 }),
     ev("pen", "up", { buttons: 0, button: 2, pressure: 0 }),
   ]);
   assert.equal((a.find((x) => x.type === "stroke-start") as any)?.tool, "eraser");
@@ -288,18 +290,19 @@ test("pressing in the air then touching down erases rather than tapping", () => 
 
 test("holding the button to erase, or holding it a long time in the air, is not a tap", () => {
   const m = tapMode();
-  const erase = run(m, [hover(2), ev("pen", "down", { buttons: 3 }), ev("pen", "move", { buttons: 3 }), ev("pen", "up", { buttons: 2 }), hover(0)]);
+  const erase = run(m, [hover(2), ev("pen", "down", { buttons: 3 }), ev("pen", "move", { buttons: 3, x: 140 }), ev("pen", "up", { buttons: 2 }), hover(0)]);
   assert.ok(!types(erase).includes("side-tap"));
   const long = run(m, [hover(2), hover(2, { time: (clock += 1500) }), hover(0)]);
   assert.ok(!types(long).includes("side-tap"));
 });
 
-test("side-button modes: hold only, tap only, or off", () => {
+test("the side button is on (hold and tap both work) or off", () => {
   const tapOf = (barrel: InputPrefs["barrel"]) => types(run(new InputMachine({ ...DEFAULT_INPUT, barrel }), [hover(0), hover(2), hover(0)])).includes("side-tap");
   const toolOf = (barrel: InputPrefs["barrel"]) =>
     (new InputMachine({ ...DEFAULT_INPUT, barrel }).handle(ev("pen", "down", { buttons: 3 })).find((x) => x.type === "stroke-start") as any).tool;
-  assert.deepEqual([tapOf("hold"), tapOf("tap"), tapOf("none")], [false, true, false]);
-  assert.deepEqual([toolOf("hold"), toolOf("tap"), toolOf("none")], ["eraser", "primary", "primary"]);
+  assert.deepEqual([tapOf("hold"), tapOf("none")], [true, false]);
+  assert.deepEqual([toolOf("hold"), toolOf("none")], ["eraser", "primary"]);
+  assert.equal(types(new InputMachine({ ...DEFAULT_INPUT, barrel: "none" }).contextMenu(5000, "mouse")).length, 0);
 });
 
 test("a context menu from the pen's button counts as a tap, but not after a stroke, a finger, or twice", () => {
@@ -319,10 +322,11 @@ test("a context menu from the pen's button counts as a tap, but not after a stro
   assert.deepEqual(new InputMachine().contextMenu(5000, "mouse"), [], "no pen yet: a mouse right-click is not a tap");
 });
 
-test("old settings (eraser, both) become hold to erase", () => {
-  assert.equal(barrelMode("eraser"), "hold");
-  assert.equal(barrelMode("both"), "hold");
-  assert.equal(barrelMode("tap"), "tap");
+test("a stored side-button setting is kept; anything else falls back to hold", () => {
+  assert.equal(barrelMode("hold"), "hold");
+  assert.equal(barrelMode("tap"), "hold", "the old tap setting: tapping is part of the default now");
+  assert.equal(barrelMode("none"), "none");
+  assert.equal(DEFAULT_INPUT.barrel, "hold");
   assert.equal(barrelMode("bogus"), DEFAULT_INPUT.barrel);
 });
 
@@ -332,14 +336,102 @@ test("old settings (eraser, both) become hold to erase", () => {
 // context menu after the lift. That menu ends the stroke; it must never arm
 // the next one (it did in 0.13, so the next normal stroke erased).
 
-test("hold mode: a context menu in the air never arms the next stroke", () => {
+test("a lone context menu in the air is a button tap: it switches tools, it never arms the next stroke", () => {
   const m = new InputMachine();
   run(m, [ev("pen", "down"), ev("pen", "up")]);
-  assert.deepEqual(m.contextMenu((clock += 2000), "mouse"), []);
-  run(m, [hover(0)]);
-  assert.deepEqual(m.contextMenu((clock += 2000), "mouse"), [], "nor while hovering");
+  assert.deepEqual(m.contextMenu((clock += 20), "mouse"), [], "the menu that follows a stroke belongs to it");
+  assert.deepEqual(types(m.contextMenu((clock += 2000), "mouse")), ["side-tap"], "a quick button tap on the glass that Android reports only as a menu");
   const a = m.handle(ev("pen", "down", { time: (clock += 300) }));
-  assert.equal((a[0] as any).tool, "primary");
+  assert.equal((a[0] as any).tool, "primary", "the next stroke uses the current tool (the view switched it), not a hidden eraser");
+});
+
+test("a mouse right-click is never a side-button tap", () => {
+  const m = new InputMachine();
+  run(m, [ev("pen", "down"), ev("pen", "up")]);
+  clock += 2000;
+  run(m, [ev("mouse", "down", { id: 50, buttons: 2, button: 2 }), ev("mouse", "up", { id: 50, buttons: 0, button: 2 })]);
+  assert.deepEqual(m.contextMenu((clock += 10), "mouse"), []);
+});
+
+test("tapping the page with the button held picks up the eraser, without erasing; a scrub erases", () => {
+  const m = new InputMachine();
+  run(m, [ev("pen", "down"), ev("pen", "up")]);
+  clock += 1000;
+  const id = -2; // the text catch
+  const tap = run(m, [
+    ev("pen", "down", { id, buttons: 3, button: 2 }),
+    ev("pen", "move", { id, buttons: 3, x: 103, y: 101 }),
+    ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 150) }),
+    ev("pen", "leave", { id, buttons: 0 }),
+  ]);
+  assert.deepEqual(types(tap).filter((t) => t !== "button" && t !== "hover-end"), ["stroke-start", "stroke-move", "stroke-cancel", "side-tap"], "the dot is taken back");
+  assert.deepEqual(m.contextMenu((clock += 10), "mouse"), [], "and the menu after it is the same tap");
+  clock += 1000;
+  const scrub = run(m, [
+    ev("pen", "down", { id, buttons: 3, button: 2 }),
+    ev("pen", "move", { id, buttons: 3, x: 160, y: 100 }),
+    ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 150) }),
+  ]);
+  assert.ok(types(scrub).includes("stroke-end") && !types(scrub).includes("side-tap"), "a quick scrub still erases");
+  clock += 1000;
+  const still = run(m, [
+    ev("pen", "down", { id, buttons: 3, button: 2 }),
+    ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 900) }),
+  ]);
+  assert.ok(!types(still).includes("side-tap"), "a long press in one place is not a tap");
+});
+
+test("the menu at the lift of a button-held stroke is never a tap, however long the pen rested first", () => {
+  const m = new InputMachine();
+  const id = -2;
+  run(m, [
+    ev("pen", "down", { id, buttons: 3, button: 2 }),
+    ev("pen", "move", { id, buttons: 3, x: 150 }),
+    ev("pen", "move", { id, buttons: 3, x: 200 }),
+    // The catch ends after 1.2 s without movement: the button was let go mid-stroke and the page went blind.
+    ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 1200) }),
+    ev("pen", "leave", { id, buttons: 0 }),
+  ]);
+  assert.deepEqual(m.contextMenu((clock += 4000), "mouse"), [], "the lift's menu, seconds later");
+  assert.deepEqual(types(m.contextMenu((clock += 2000), "mouse")), ["side-tap"], "the next lone menu is a tap again");
+});
+
+test("the lift's menu closes the catch whatever pointer it claims, so the next button tap still counts", () => {
+  // Seen on the tablet (2026-12-15): after a hold-scrub, the next tap was swallowed as if it were the lift.
+  const scrub = (m: InputMachine) =>
+    run(m, [
+      ev("pen", "down", { id: -2, buttons: 3, button: 2 }),
+      ev("pen", "move", { id: -2, buttons: 3, x: 150 }),
+      ev("pen", "move", { id: -2, buttons: 3, x: 200 }),
+      ev("pen", "up", { id: -2, buttons: 0, button: 2 }),
+      ev("pen", "leave", { id: -2, buttons: 0 }),
+    ]);
+  const touch = new InputMachine();
+  scrub(touch);
+  assert.deepEqual(touch.contextMenu((clock += 10), "touch"), [], "the lift, reported as a touch menu");
+  assert.deepEqual(types(touch.contextMenu((clock += 2000), "mouse")), ["side-tap"], "the next lone menu is a tap");
+
+  const mouse = new InputMachine();
+  scrub(mouse);
+  run(mouse, [ev("mouse", "move", { id: 50, buttons: 0 })]);
+  assert.deepEqual(mouse.contextMenu((clock += 10), "mouse"), [], "the lift, just after a mouse moved");
+  assert.deepEqual(types(mouse.contextMenu((clock += 2000), "mouse")), ["side-tap"], "the next lone menu is a tap");
+});
+
+test("a button tap whose menu comes before its text selection picks up the eraser and erases nothing", () => {
+  // Seen on the tablet (2026-12-15): the tap's menu, then a selection from the same tap.
+  const m = new InputMachine();
+  run(m, [ev("pen", "down"), ev("pen", "up")]);
+  clock += 2000;
+  assert.deepEqual(types(m.contextMenu((clock += 10), "mouse")), ["side-tap"]);
+  const tail = run(m, [
+    ev("pen", "down", { id: -2, buttons: 3, button: 2, time: (clock += 80) }),
+    ev("pen", "move", { id: -2, buttons: 3, x: 140 }),
+    ev("pen", "up", { id: -2, buttons: 0, button: 2, time: (clock += 1200) }),
+    ev("pen", "leave", { id: -2, buttons: 0 }),
+  ]);
+  assert.deepEqual(types(tail), [], "the selection is part of the tap: no stroke, no erasing");
+  assert.deepEqual(types(m.contextMenu((clock += 2000), "mouse")), ["side-tap"], "and the next tap still counts");
 });
 
 test("hold mode: a button-held stroke from the text catch erases at once, then the tool comes back at the lift", () => {
@@ -348,8 +440,8 @@ test("hold mode: a button-held stroke from the text catch erases at once, then t
   const id = -2;
   const a = run(m, [
     ev("pen", "down", { id, buttons: 3, button: 2 }),
-    ev("pen", "move", { id, buttons: 3 }),
-    ev("pen", "move", { id, buttons: 3 }),
+    ev("pen", "move", { id, buttons: 3, x: 140 }),
+    ev("pen", "move", { id, buttons: 3, x: 180 }),
     ev("pen", "up", { id, buttons: 0, button: 2 }),
     ev("pen", "leave", { id, buttons: 0 }),
   ]);
@@ -360,6 +452,66 @@ test("hold mode: a button-held stroke from the text catch erases at once, then t
   assert.deepEqual(m.contextMenu((clock += 10), "mouse"), [], "the menu after the lift changes nothing");
   const next = m.handle(ev("pen", "down", { time: (clock += 400) }));
   assert.equal((next[0] as any).tool, "primary", "the next stroke writes");
+});
+
+test("letting the button go mid-scrub keeps the eraser for a touch straight after the lift, then the pen comes back", () => {
+  // Chromium stops reporting the pen once the button is let go mid-stroke (the page sees nothing until the lift),
+  // so the rest of that scrub is lost; touching again at once carries on erasing, as Samsung Notes would have.
+  const m = new InputMachine();
+  run(m, [ev("pen", "down"), ev("pen", "up")]);
+  clock += 1000;
+  const id = -2;
+  run(m, [
+    ev("pen", "down", { id, buttons: 3, button: 2 }),
+    ev("pen", "move", { id, buttons: 3, x: 150 }),
+    ev("pen", "move", { id, buttons: 3, x: 200 }),
+    // Blind from here: the catch ends after 1.2 s without movement, the lift's menu comes when the nib leaves.
+    ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 1200) }),
+    ev("pen", "leave", { id, buttons: 0 }),
+  ]);
+  assert.deepEqual(m.contextMenu((clock += 2500), "mouse"), [], "the lift");
+  const again = run(m, [ev("pen", "down", { time: (clock += 300) }), ev("pen", "move", { buttons: 1, x: 160 }), ev("pen", "up", { time: (clock += 200) })]);
+  assert.deepEqual(types(again), ["button", "stroke-start", "stroke-move", "stroke-end", "button"]);
+  assert.equal((again[1] as any).tool, "eraser", "a touch straight after the lift still erases");
+  assert.deepEqual([(again[0] as any).held, (again[4] as any).held], [true, false], "and the toolbar shows the eraser while it does");
+  const more = run(m, [ev("pen", "down", { time: (clock += 500) }), ev("pen", "up", { time: (clock += 100) })]);
+  assert.equal((more[1] as any).tool, "eraser", "each erasing touch keeps the eraser for the next");
+  const write = m.handle(ev("pen", "down", { time: (clock += 1500) }));
+  assert.equal((write[0] as any).tool, "primary", "after a pause the pen writes again");
+});
+
+test("pressing the button again mid-stroke starts a new erase stroke, never a line across the blind gap", () => {
+  // The text catch reports Chromium's new selection as a second "down" while its stroke is still live.
+  const m = new InputMachine();
+  run(m, [ev("pen", "down"), ev("pen", "up")]);
+  clock += 1000;
+  const id = -2;
+  const a = run(m, [
+    ev("pen", "down", { id, buttons: 3, button: 2 }),
+    ev("pen", "move", { id, buttons: 3, x: 150 }),
+    ev("pen", "down", { id, buttons: 3, button: 2, x: 400, time: (clock += 200) }),
+    ev("pen", "move", { id, buttons: 3, x: 420 }),
+  ]);
+  assert.deepEqual(types(a), ["button", "stroke-start", "stroke-move", "stroke-end", "stroke-start", "stroke-move"]);
+  assert.equal((a[4] as any).tool, "eraser");
+  assert.equal((a[4] as any).at.x, 400, "the new stroke starts where the button was pressed again");
+});
+
+test("a button-held scrub that moves until the lift gives the pen back at once", () => {
+  const m = new InputMachine();
+  run(m, [ev("pen", "down"), ev("pen", "up")]);
+  clock += 1000;
+  const id = -2;
+  run(m, [
+    ev("pen", "down", { id, buttons: 3, button: 2 }),
+    ev("pen", "move", { id, buttons: 3, x: 150 }),
+    ev("pen", "move", { id, buttons: 3, x: 200 }),
+    ev("pen", "up", { id, buttons: 0, button: 2, time: (clock += 30) }),
+    ev("pen", "leave", { id, buttons: 0 }),
+  ]);
+  m.contextMenu(clock, "mouse");
+  const next = m.handle(ev("pen", "down", { time: (clock += 150) }));
+  assert.equal((next[0] as any).tool, "primary", "the button was held to the end: the next touch writes");
 });
 
 // Samsung's WebView puts the S Pen's menu at (0, 0) on Obsidian's workspace,
