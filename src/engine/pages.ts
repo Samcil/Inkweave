@@ -1,6 +1,7 @@
 // Page thumbnails sidebar: jump to a page; each thumbnail's ⋮ menu moves,
-// duplicates, deletes or bookmarks it (as in Notability). A bookmarked page
-// wears a ribbon in its corner; tapping the ribbon takes the bookmark off.
+// duplicates, deletes or bookmarks it (as in Notability). Every thumbnail has
+// a ribbon in its corner (as in Samsung Notes): an empty outline, filled orange
+// once the page is bookmarked. Tapping the ribbon toggles the bookmark.
 // A bookmark is a contents entry: a chapter, section or subsection.
 // Thumbnails redraw only for pages whose object changed (pages are immutable).
 import { currentRow, type ContentsRow } from "../core/toc";
@@ -34,6 +35,26 @@ const LEVELS: [number, string][] = [[0, "Chapter"], [1, "Section"], [2, "Subsect
 
 const THUMB_WIDTH = 112;
 
+/** The panel's width, dragged by its edge. Per device (screens differ), so not in the synced settings. */
+const WIDTH_KEY = "inkweave-pages-width";
+const MIN_WIDTH = 160, MAX_WIDTH = 640;
+function storedWidth(): number | undefined {
+  try {
+    const n = Number(globalThis.localStorage?.getItem(WIDTH_KEY));
+    return n >= MIN_WIDTH && n <= MAX_WIDTH ? n : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function storeWidth(w: number | undefined) {
+  try {
+    if (w === undefined) globalThis.localStorage?.removeItem(WIDTH_KEY);
+    else globalThis.localStorage?.setItem(WIDTH_KEY, String(Math.round(w)));
+  } catch {
+    // Storage may be off (private mode): the width lasts for this session.
+  }
+}
+
 export class PagesPanel {
   readonly el: HTMLDivElement;
   private list: HTMLDivElement;
@@ -58,6 +79,8 @@ export class PagesPanel {
   private marking?: number;
   /** The page whose ⋮ menu is open. */
   private menuFor?: number;
+  /** Bumped by each contents render: only the latest one draws. */
+  private contentsGen = 0;
 
   constructor(parent: HTMLElement, private host: PagesHost, private tips: Tips) {
     const d = parent.ownerDocument;
@@ -89,6 +112,7 @@ export class PagesPanel {
     } else el(d, "strong", "", head, "Pages");
     iconButton(head, tips, "x", "Close pages", () => this.toggle(false));
     this.list = el(d, "div", "iw-pages-list", this.el);
+    this.grip(d);
     parent.appendChild(this.el);
     this.unsubscribe =
       host.pictures?.subscribe(() => {
@@ -100,6 +124,62 @@ export class PagesPanel {
 
   get open() {
     return !this.el.hidden;
+  }
+
+  /**
+   * The panel's right edge: drag it (mouse, pen or finger) to widen the
+   * panel, so thumbnails flow two or more to a row. Arrow keys step it,
+   * a double tap or Home puts it back.
+   */
+  private grip(d: Document) {
+    const g = el(d, "div", "iw-pages-grip", this.el);
+    g.setAttribute("role", "separator");
+    g.setAttribute("aria-orientation", "vertical");
+    g.setAttribute("aria-label", "Resize pages panel");
+    g.setAttribute("aria-valuemin", String(MIN_WIDTH));
+    g.tabIndex = 0;
+    this.gripEl = g;
+    this.setWidth(storedWidth(), false);
+    g.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      g.setPointerCapture?.(e.pointerId);
+      g.classList.add("is-dragging");
+      const x0 = e.clientX, w0 = this.el.getBoundingClientRect().width;
+      const move = (m: PointerEvent) => this.setWidth(w0 + m.clientX - x0, false);
+      const up = () => {
+        g.removeEventListener("pointermove", move);
+        g.removeEventListener("pointerup", up);
+        g.removeEventListener("pointercancel", up);
+        g.classList.remove("is-dragging");
+        storeWidth(this.width);
+      };
+      g.addEventListener("pointermove", move);
+      g.addEventListener("pointerup", up);
+      g.addEventListener("pointercancel", up);
+    });
+    g.addEventListener("dblclick", () => this.setWidth(undefined));
+    g.addEventListener("keydown", (e) => {
+      const step = e.key === "ArrowRight" ? 16 : e.key === "ArrowLeft" ? -16 : 0;
+      if (!step && e.key !== "Home") return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.setWidth(step ? this.el.getBoundingClientRect().width + step : undefined);
+    });
+  }
+
+  private gripEl?: HTMLElement;
+  /** The width the person chose, or undefined for the default (narrow for pages, wider for contents). */
+  private width?: number;
+
+  private setWidth(w: number | undefined, save = true) {
+    const room = this.el.parentElement?.getBoundingClientRect().width || globalThis.innerWidth || MAX_WIDTH;
+    const max = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, room * 0.7));
+    this.width = w === undefined ? undefined : Math.round(Math.min(max, Math.max(MIN_WIDTH, w)));
+    this.el.style.width = this.width === undefined ? "" : `${this.width}px`;
+    this.gripEl?.setAttribute("aria-valuemax", String(Math.round(max)));
+    if (this.width === undefined) this.gripEl?.removeAttribute("aria-valuenow");
+    else this.gripEl?.setAttribute("aria-valuenow", String(this.width));
+    if (save) storeWidth(this.width);
   }
 
   toggle(open = !this.open) {
@@ -124,9 +204,12 @@ export class PagesPanel {
     const old = new Map<string, HTMLCanvasElement>();
     for (const [c, p] of this.drawn) old.set(p.id, c);
     this.drawn.clear();
+    const refocus = this.keepFocus();
     this.list.replaceChildren();
     doc.pages.forEach((page, i) => {
-      const item = el(d, "div", "iw-page-item" + (i === current ? " is-current" : ""), this.list);
+      // An open menu or bookmark editor takes a whole row of the grid.
+      const open = this.menuFor === i || this.marking === i;
+      const item = el(d, "div", "iw-page-item" + (i === current ? " is-current" : "") + (open ? " is-open" : ""), this.list);
       const frame = el(d, "div", "iw-thumb-frame", item);
       const thumb = el(d, "button", "iw-thumb", frame);
       thumb.type = "button";
@@ -143,7 +226,7 @@ export class PagesPanel {
       thumb.appendChild(canvas);
       if (!reuse || (canvas as HTMLCanvasElement & { iwPage?: Page }).iwPage !== page) this.paint(canvas, page);
       this.drawn.set(canvas, page);
-      if (this.marks.has(i)) this.ribbon(frame, i);
+      if (this.host.addContents) this.ribbon(frame, i);
       const foot = el(d, "div", "iw-page-foot", item);
       el(d, "span", "iw-page-no", foot, String(i + 1));
       const more = iconButton(foot, this.tips, "kebab", `Page ${i + 1} options`, () => {
@@ -159,8 +242,31 @@ export class PagesPanel {
       if (this.menuFor === i) this.pageMenu(item, i, doc.pages.length);
       if (this.marking === i) this.markEditor(item, i);
     });
+    refocus();
     this.list.querySelector(".is-current")?.scrollIntoView?.({ block: "nearest" });
     void this.loadMarks();
+  }
+
+  /**
+   * A rebuild (an edit's debounced update, a contents load) removes the focused
+   * button and focus falls to <body>, where Escape and the arrows go unheard.
+   * Returns a function that focuses the same control in the new list.
+   */
+  private keepFocus(): () => void {
+    // No instanceof: a pop-out window's elements come from another realm.
+    const a = this.el.ownerDocument.activeElement as HTMLElement | null;
+    if (!a || !this.list.contains(a)) return () => {};
+    // A ribbon's name changes when it is toggled: find it, and ⋮, by page instead.
+    const cls = ["iw-mark", "iw-page-more"].find((c) => a.classList.contains(c));
+    const key = cls ? `.${cls}[data-index="${a.dataset.index}"]` : undefined;
+    const label = a.getAttribute("aria-label"),
+      role = a.getAttribute("role");
+    return () => {
+      const again = key
+        ? this.list.querySelector<HTMLElement>(key)
+        : Array.from(this.list.querySelectorAll<HTMLElement>("[aria-label]")).find((b) => b.getAttribute("aria-label") === label && b.getAttribute("role") === role);
+      again?.focus({ preventScroll: true });
+    };
   }
 
   /** The page's actions, under its thumbnail: bookmark, move, duplicate, delete. */
@@ -241,20 +347,27 @@ export class PagesPanel {
     this.render();
   }
 
-  /** The ribbon on a bookmarked page's corner. A tap takes the bookmark off; Undo puts it back. */
+  /**
+   * The ribbon in the thumbnail's corner: empty when the page has no bookmark,
+   * orange when it has. A tap toggles it; Undo reverses either.
+   */
   private ribbon(frame: HTMLElement, i: number) {
     const d = this.el.ownerDocument;
-    const mark = this.marks.get(i)![0];
-    const b = el(d, "button", "iw-mark", frame);
+    const mark = this.marks.get(i)?.[0];
+    const b = el(d, "button", "iw-mark" + (mark ? " is-on" : ""), frame);
     b.type = "button";
     b.dataset.index = String(i);
     b.appendChild(icon(d, "bookmark"));
-    const label = `Bookmark on page ${i + 1}: ${mark.title}`;
+    const label = mark ? `Bookmark on page ${i + 1}: ${mark.title}` : `Bookmark page ${i + 1}`;
     b.setAttribute("aria-label", label);
-    b.setAttribute("aria-pressed", "true");
-    this.tips.attach(b, label, "Tap to remove it. The page's ⋮ menu renames it or makes it a section.");
+    b.setAttribute("aria-pressed", String(!!mark));
+    this.tips.attach(
+      b,
+      label,
+      mark ? "Tap to remove it. The page's ⋮ menu renames it or makes it a section." : "Adds the page to the contents as a chapter.",
+    );
     b.addEventListener("click", () => {
-      this.setMark(i, false);
+      this.setMark(i, !mark);
       this.render();
     });
   }
@@ -333,8 +446,10 @@ export class PagesPanel {
 
   private async renderContents() {
     const d = this.el.ownerDocument;
+    const gen = ++this.contentsGen;
     const rows = (await this.host.contents?.().catch(() => [])) ?? [];
     if (this.tab !== "contents") return; // switched back while loading
+    if (gen !== this.contentsGen) return; // a later render is on its way with newer rows
     this.drawn.clear();
     this.list.replaceChildren();
     const current = this.host.current();
@@ -449,7 +564,8 @@ export class PagesPanel {
         if (e.key === "Enter") finish(true);
         if (e.key === "Escape") finish(false);
       });
-      input.addEventListener("blur", () => this.renaming && finish(true));
+      // A redraw replaces the box and blurs it on the way out; only moving away ends the rename.
+      input.addEventListener("blur", () => setTimeout(() => input.isConnected && this.renaming && finish(true), 0));
       setTimeout(() => input.select(), 0);
     } else {
       const b = el(d, "button", "iw-toc" + (current ? " is-current" : "") + (r.depth === 0 ? " is-chapter" : ""), line);

@@ -564,6 +564,9 @@ try {
     await page.keyboard.press("ArrowDown");
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Move page 1 down", "the arrows skip Move up, which can't apply");
     await page.screenshot({ path: `${shots}/pages-menu.png` });
+    // The move's debounced redraw (250 ms) lands while the menu is open: focus must stay in it.
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Move page 1 down", "a redraw keeps focus on the same item");
     await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("menu").count(), 0, "Escape closes the menu");
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Page 1 options", "focus back on the ⋮ button");
@@ -1455,18 +1458,32 @@ try {
       await btn(page, "Unfold Limits").click();
       await (await options("Epsilon-delta")).getByRole("button", { name: "Rename" }).click();
       const box = page.getByRole("textbox", { name: "New name" });
+      // A redraw landing while the box is open (a contents load, an edit's update) must not close it.
+      await box.waitFor();
+      await page.evaluate(() => { const p = window.inkweave.canvas.pages; p.render(); p.render(); });
+      await page.waitForTimeout(150);
+      assert.equal(await box.count(), 1, "the rename box survives a redraw");
       await box.fill("The epsilon-delta definition");
       await box.press("Enter");
       assert.ok((await titles()).includes("The epsilon-delta definition"));
       // A ribbon on the corner of every page with an entry of the person's own; a tap takes it off at once.
       await page.getByRole("tab", { name: "Pages" }).click();
       const toc4 = () => state(page, () => { const c = window.inkweave.canvas; return c.doc.toc.added.filter((e) => e.page === c.doc.pages[3].id).length; });
-      // Every page with an entry of the person's own wears one, hidden entries included.
-      await page.waitForFunction(() => document.querySelectorAll(".iw-pages .iw-mark").length === 4);
+      // Every page has a ribbon; pages with an entry of the person's own (hidden ones included) have it filled.
+      await page.waitForFunction(() => document.querySelectorAll(".iw-pages .iw-mark.is-on").length === 4);
+      assert.equal(await page.locator(".iw-pages .iw-mark").count(), await state(page, () => window.inkweave.canvas.doc.pages.length), "a ribbon on every page");
       await btn(page, "Bookmark on page 4: Revision").click();
-      assert.equal(await btn(page, "Bookmark on page 4: Revision").count(), 0, "the ribbon goes at once");
+      assert.equal(await btn(page, "Bookmark on page 4: Revision").count(), 0, "the filled ribbon goes at once");
       assert.equal(await toc4(), 0, "and the entry with it");
-      // Bookmarking is in the page's ⋮ menu; the ribbon shows straight away, and quick repeats make one entry.
+      // The ribbon stays, empty: a second tap bookmarks the page again.
+      const empty4 = btn(page, "Bookmark page 4");
+      assert.equal(await empty4.getAttribute("aria-pressed"), "false", "an empty ribbon is left behind");
+      await empty4.click();
+      assert.equal(await btn(page, "Bookmark on page 4: Page 4").getAttribute("aria-pressed"), "true", "a tap on the empty ribbon fills it");
+      assert.equal(await toc4(), 1);
+      await btn(page, "Bookmark on page 4: Page 4").click();
+      assert.equal(await toc4(), 0);
+      // The page's ⋮ menu bookmarks too; the ribbon fills straight away, and quick repeats make one entry.
       await pageAction(page, 4, "Bookmark page 4");
       assert.equal(await btn(page, "Bookmark on page 4: Page 4").count(), 1, "the ribbon shows before the contents reload");
       await btn(page, "Page 4 options").click();
@@ -1475,11 +1492,65 @@ try {
       assert.equal(await toc4(), 1);
       const editor = page.getByRole("group", { name: "Bookmark for page 4" });
       const named = editor.getByRole("textbox", { name: "Bookmark name" });
+      // Every control stays inside the editor, the editor inside the thumbnail column,
+      // and no label is wider than its button (tablet styles on, as Obsidian adds them).
+      await page.evaluate(() => document.body.classList.add("is-mobile", "is-tablet"));
+      const spills = await page.evaluate(() => {
+        const box = document.querySelector(".iw-mark-editor");
+        const list = box.closest(".iw-pages-list");
+        const r = (e) => e.getBoundingClientRect();
+        const out = [];
+        const within = (a, b, what) => {
+          if (a.left < b.left - 0.5 || a.right > b.right + 0.5) out.push(`${what}: ${Math.round(a.left)}–${Math.round(a.right)} outside ${Math.round(b.left)}–${Math.round(b.right)}`);
+        };
+        within(r(box), r(list), "editor");
+        if (list.scrollWidth > list.clientWidth + 1) out.push(`list scrolls sideways ${list.scrollWidth} > ${list.clientWidth}`);
+        for (const e of box.querySelectorAll("input, button")) {
+          const name = e.getAttribute("aria-label") || e.textContent;
+          within(r(e), r(box), name);
+          if (e.scrollWidth > e.clientWidth + 1) out.push(`${name}: text ${e.scrollWidth} wider than ${e.clientWidth}`);
+        }
+        return out;
+      });
+      await named.selectText();
+      await page.locator(".iw-pages-list").screenshot({ path: `${shots}/${name}-bookmark-editor.png` });
+      await page.evaluate(() => document.body.classList.remove("is-mobile", "is-tablet"));
+      assert.deepEqual(spills, [], "the bookmark editor fits its thumbnail column");
       assert.equal(await named.inputValue(), "Page 4", "one tap bookmarks it as a chapter");
       await named.fill("Revision notes");
       await editor.getByRole("radio", { name: "Section", exact: true }).click();
       await editor.getByRole("button", { name: "Done" }).click();
       await btn(page, "Bookmark on page 4: Revision notes").waitFor();
+      // The panel's edge drags wider: thumbnails flow two to a row, the bookmark editor's levels
+      // fit on one line, and the width is kept for this device. A double tap puts it back.
+      const panel = page.locator(".iw-pages");
+      const grip = page.getByRole("separator", { name: "Resize pages panel" });
+      const w0 = (await panel.boundingBox()).width;
+      const g = await grip.boundingBox();
+      await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(g.x + g.width / 2 + 180, g.y + g.height / 2, { steps: 6 });
+      await page.mouse.up();
+      const w1 = (await panel.boundingBox()).width;
+      assert.ok(w1 > w0 + 40, `the panel widens: ${w0} → ${w1}`);
+      assert.equal(await page.evaluate(() => localStorage.getItem("inkweave-pages-width")), String(Math.round(w1)), "the width is kept");
+      const tops = () => page.locator(".iw-pages-list > .iw-page-item").evaluateAll((items) => items.map((i) => Math.round(i.getBoundingClientRect().top)));
+      if (vp.width > 600) {
+        const t = await tops();
+        assert.equal(t[0], t[1], `two pages to a row once wider: ${t}`);
+        await btn(page, "Page 4 options").click();
+        await page.getByRole("menuitem", { name: "Edit bookmark on page 4", exact: true }).click();
+        const levels = await page.getByRole("group", { name: "Bookmark for page 4" }).getByRole("radio").evaluateAll((r) => r.map((b) => Math.round(b.getBoundingClientRect().top)));
+        assert.equal(new Set(levels).size, 1, `the three levels on one line: ${levels}`);
+        await page.screenshot({ path: `${shots}/${name}-pages-wide.png` });
+        await page.getByRole("group", { name: "Bookmark for page 4" }).getByRole("button", { name: "Done" }).click();
+      } else assert.ok(w1 <= vp.width * 0.7 + 1, "on a phone it stops short of covering the page");
+      await grip.focus();
+      await page.keyboard.press("ArrowLeft");
+      assert.equal(Math.round((await panel.boundingBox()).width), Math.round(w1) - 16, "the arrow keys step it");
+      await grip.dblclick();
+      assert.equal(Math.round((await panel.boundingBox()).width), Math.round(w0), "a double tap puts it back");
+      assert.equal(await page.evaluate(() => localStorage.getItem("inkweave-pages-width")), null);
       await page.getByRole("tab", { name: "Contents" }).click();
       assert.ok((await titles()).includes("Revision notes"), "the bookmark is a contents entry");
       await page.getByRole("tab", { name: "Pages" }).click();

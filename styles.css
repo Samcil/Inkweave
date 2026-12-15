@@ -2542,6 +2542,61 @@
 .iw-pages.is-contents {
   width: min(270px, 62vw);
 }
+/* The panel's right edge is a grip: wider, and thumbnails flow two or more to a row. */
+@media (min-width: 601px) {
+  .iw-pages {
+    position: relative;
+  }
+}
+.iw-pages-grip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.iw-pages-grip::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  width: 4px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 2px;
+  background: var(--iw-border);
+}
+.iw-pages-grip:hover::after,
+.iw-pages-grip:focus-visible::after,
+.iw-pages-grip.is-dragging::after {
+  background: var(--iw-accent);
+}
+.iw-pages-grip:focus-visible {
+  outline: none;
+}
+@media (pointer: coarse) {
+  .iw-pages-grip {
+    width: 22px;
+  }
+  .iw-pages-grip::after {
+    right: 6px;
+  }
+}
+.iw-pages-list {
+  margin-right: 6px;
+}
+.iw-pages:not(.is-contents) .iw-pages-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  align-content: start;
+  column-gap: 6px;
+}
+.iw-pages-list > .iw-page-item.is-open {
+  grid-column: 1 / -1;
+}
 .iw-toc-line .iw-btn.iw-fold,
 .iw-toc-line .iw-btn.iw-toc-more {
   flex: 0 0 auto;
@@ -2647,8 +2702,8 @@ body.iw-fullscreen .workspace-ribbon {
 .iw-page-item {
   position: relative;
 }
-/* A bookmarked page wears a ribbon hanging from its top edge (Samsung, Notability).
-   Only bookmarked pages show one; the ⋮ menu adds it, a tap on it takes it off. */
+/* Every page has a ribbon hanging from its top edge (Samsung Notes): an empty
+   grey outline, filled orange once bookmarked. A tap toggles it. */
 .iw-thumb-frame {
   position: relative;
   line-height: 0;
@@ -2667,16 +2722,24 @@ body.iw-fullscreen .workspace-ribbon {
   --iw-b-bg: transparent;
   --iw-b-shadow: none;
   border: 0;
-  color: #f0583a;
+  color: #8e8e8e;
   cursor: pointer;
   z-index: 1;
+}
+.iw-pages .iw-mark:hover {
+  color: #f0583a;
+}
+.iw-pages .iw-mark.is-on {
+  color: #f0583a;
 }
 .iw-pages .iw-mark .iw-icon {
   width: 20px;
   height: 26px;
+}
+.iw-pages .iw-mark.is-on .iw-icon {
   filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35));
 }
-.iw-pages .iw-mark .iw-icon path {
+.iw-pages .iw-mark.is-on .iw-icon path {
   fill: currentColor;
 }
 .iw-mark-editor {
@@ -2684,10 +2747,31 @@ body.iw-fullscreen .workspace-ribbon {
   flex-direction: column;
   gap: 6px;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   margin-top: 6px;
 }
+/* The thumbnail column is narrower than "Chapter Section Subsection": the
+   levels wrap onto a second line rather than spilling out of the column. */
+.iw-mark-editor .iw-seg {
+  flex-wrap: wrap;
+  border-radius: 16px;
+  background: var(--iw-hover);
+}
 .iw-mark-editor .iw-seg button {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  --iw-b-pad: 0 8px;
+  white-space: nowrap;
+  color: var(--iw-text);
+}
+.iw-mark-editor .iw-seg button.is-active {
+  background: var(--iw-bar);
+  box-shadow: 0 1px 3px var(--iw-shadow);
+}
+.iw-mark-editor .iw-row {
+  flex-wrap: wrap;
+  gap: 6px;
 }
 @media (pointer: coarse) {
   .iw-pages .iw-mark {

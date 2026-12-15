@@ -572,7 +572,12 @@ try {
     const menu = panel.getByRole("menu", { name: `Page ${before + 1}` });
     await menu.getByRole("menuitem", { name: `Bookmark page ${before + 1}`, exact: true }).click({ timeout: 3000 });
     await panel.getByRole("button", { name: `Bookmark on page ${before + 1}: Page ${before + 1}`, exact: true }).click({ timeout: 3000 });
-    assert.equal(await panel.locator(".iw-mark").count(), 0, "a tap on the ribbon takes the bookmark off");
+    assert.equal(await panel.locator(".iw-mark.is-on").count(), 0, "a tap on the ribbon takes the bookmark off");
+    // The ribbon stays, empty; a tap fills it again, another empties it.
+    await panel.getByRole("button", { name: `Bookmark page ${before + 1}`, exact: true }).click({ timeout: 3000 });
+    assert.equal(await panel.locator(".iw-mark.is-on").count(), 1, "a tap on the empty ribbon bookmarks the page");
+    await panel.getByRole("button", { name: `Bookmark on page ${before + 1}: Page ${before + 1}`, exact: true }).click({ timeout: 3000 });
+    assert.equal(await panel.locator(".iw-mark.is-on").count(), 0);
     await panel.getByRole("button", { name: `Page ${before + 1} options`, exact: true }).click({ timeout: 3000 });
     for (const l of await leaks()) found.add(`[Page menu] ${l}`);
     await menu.getByRole("menuitem", { name: `Delete page ${before + 1}`, exact: true }).click({ timeout: 3000 });
