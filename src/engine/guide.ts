@@ -1385,13 +1385,14 @@ export const LESSONS: GuideLesson[] = [
     id: "ai",
     title: "Let an AI write with you",
     summary:
-      "An assistant that can see your pages can explain things on them. The Inkweave MCP server lets Claude read your notebooks, look at pages and write in them by hand.",
+      "An assistant that can see your pages can explain things on them. The Inkweave MCP server lets Claude and other agents look at your pages, write and draw on them, and link ink to your notes.",
     steps: [
       "Build the server with `npm run build`: it makes `dist/inkweave-mcp.mjs`.",
       "Add it to Claude Code: `claude mcp add inkweave -- node /path/to/dist/inkweave-mcp.mjs /path/to/vault`.",
-      "Ask Claude to read a notebook or look at a page.",
-      "It writes with `write_handwriting` and `write_math`, draws with `draw_shape` and adds pages with `add_page`.",
-      "It uses `place_math` for typeset maths, the same kind Place on page makes.",
+      "Ask for what you want: check my working on page 3, or link each topic word to its note.",
+      "It writes with `write_handwriting` and `write_math`, places typeset maths with `place_math`, draws with `draw_shape` and adds pages with `add_page`.",
+      "It can also highlight, erase, move and link ink, bring in pictures and PDFs, and undo its own changes.",
+      "Add `--read-only` after the vault path to let it look and change nothing.",
     ],
     demo: demoAgent,
   },

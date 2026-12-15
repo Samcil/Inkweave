@@ -4,13 +4,15 @@ Write by hand in Obsidian with a stylus, the way you would in Samsung Notes, Not
 
 A notebook is an ordinary Markdown note. Handwriting you link to another note becomes a real `[[link]]`, so Obsidian's graph, backlinks, search, block embeds and sync work with your ink.
 
-> Status: 0.13.0 prototype. Every workflow below passes automated checks in Chrome and in the Obsidian 1.8.9 desktop app, and the main ones were checked on a Galaxy Tab S11 Ultra (Obsidian 1.15 for Android) with a real S Pen: writing, sideways strokes, the pages panel, lasso, Link and the graph. Holding the side button to erase is built to match Samsung Notes but not yet confirmed with a real S Pen: run the pen probe (below).
+> Status: 0.13.2 prototype. Every workflow below passes automated checks in Chrome and in the Obsidian 1.8.9 desktop app, and the main ones were checked on a Galaxy Tab S11 Ultra (Obsidian 1.15 for Android) with a real S Pen: writing, sideways strokes, the pages panel, lasso, Link and the graph. Holding the side button to erase is built to match Samsung Notes but not yet confirmed with a real S Pen: run the pen probe (below).
 >
 > 0.6 notebooks use new lines (pen kinds, paper colours, pictures). Inkweave 0.5 opens such a notebook read-only rather than guess, so update every device that syncs the vault.
 
+**See it working:** [samcil.github.io/Inkweave](https://samcil.github.io/Inkweave/) has a [tablet tutorial](https://samcil.github.io/Inkweave/tutorial/) (each tool in a short recording) and a [vault tour](https://samcil.github.io/Inkweave/tour/) (links, the graph, PDFs, tasks, flashcards and AI agents).
+
 ## Quick start
 
-1. Install: copy `main.js`, `manifest.json` and `styles.css` from `inkweave-0.10.0.zip` into `<vault>/.obsidian/plugins/inkweave/`, then enable **Inkweave** under Settings → Community plugins. Or open the ready-made vault in `Inkweave-Test-0.10.0.zip`.
+1. Install: copy `main.js`, `manifest.json` and `styles.css` from `inkweave-0.13.2.zip` (made by `npm run package`) into `<vault>/.obsidian/plugins/inkweave/`, then enable **Inkweave** under Settings → Community plugins.
 2. Run **Inkweave: Open pen probe** from the command palette. Follow its steps and tap **Copy report**. It shows what your tablet actually sends: pressure, hover, and whether the side button reaches Obsidian.
 3. Run **Inkweave: New notebook**, or right-click any note → **Write in this note with Inkweave**.
 
@@ -20,6 +22,7 @@ A notebook is an ordinary Markdown note. Handwriting you link to another note be
 | --- | --- |
 | Write with the pen | Fountain, Ballpoint, Pencil, Calligraphy or Marker; solid, dashed or dotted; any opacity |
 | Hold the side button | The toolbar shows the eraser; touch the page and drag to erase. Lift the pen and your tool comes back, as in Samsung Notes |
+| Let the side button go before lifting the pen | The eraser stays on: the ring says "Lift and touch to keep erasing". Lift, touch again within a second and carry on without the button. Pause for a moment and you are back to your pen. On Android, the stretch between letting go and lifting does not erase, because the system hides the pen from Obsidian until it lifts |
 | Tap the page with the side button held | Picks up the eraser and keeps it, so you can erase as long as you like without holding anything; tap again to put it down. Nothing under the tap is erased. ⋮ → **Side button** → **Off** ignores the button |
 | Pause at the end of a stroke | Snaps to a line, rectangle, triangle or ellipse |
 | Draw a line, then its arrowhead as a second stroke | With Auto-fix shapes on, the two become one clean arrow (either order, within 4 seconds) |
@@ -127,7 +130,15 @@ k3j9a8x2pq f auto 2.6 m4b2k1 BQ…
 
 ## Use with AI agents (MCP)
 
-`dist/inkweave-mcp.mjs` is an [MCP](https://modelcontextprotocol.io) server that lets an AI agent (Claude Desktop, Claude Code, any MCP client) read your notebooks, look at their pages, and write in them by hand: text in a handwriting font, LaTeX maths, and shapes. `place_math` puts typeset maths on a page instead, the same kind **Place on page** makes. It is one self-contained file; build it with `npm run build` (or `node scripts/build.mjs mcp`) and point it at your vault folder. In Claude Desktop's `claude_desktop_config.json`:
+`dist/inkweave-mcp.mjs` is an [MCP](https://modelcontextprotocol.io) server that gives an AI agent (Claude Desktop, Claude Code, Copilot for Obsidian, any MCP client) the tools to do what you do by hand:
+
+- **Look:** see a page, find each word and figure on it, search the vault, follow links and backlinks.
+- **Write and draw:** handwriting, LaTeX maths by hand or typeset, shapes, curves, highlights, shading and pictures.
+- **Change:** erase, move, resize, copy and restyle ink, and undo.
+- **Connect:** turn ink into a link to a note, so the graph sees it, and write or edit Markdown notes.
+- **Organise:** add, order, restyle and bookmark pages, use your templates, and bring in PDF pages to annotate.
+
+It is one self-contained file; build it with `npm run build` (or `node scripts/build.mjs mcp`) and point it at your vault folder. In Claude Desktop's `claude_desktop_config.json`:
 
 ```json
 {
@@ -140,7 +151,7 @@ k3j9a8x2pq f auto 2.6 m4b2k1 BQ…
 }
 ```
 
-In Claude Code: `claude mcp add inkweave -- node /path/to/dist/inkweave-mcp.mjs /path/to/vault`. Obsidian reloads a notebook when the agent writes to it. The server only touches notebook files inside that folder, and never writes a file it could not read. Tools and details: [docs/mcp.md](docs/mcp.md).
+In Claude Code: `claude mcp add inkweave -- node /path/to/dist/inkweave-mcp.mjs /path/to/vault`. Obsidian reloads a notebook when the agent writes to it. Add `--read-only` at the end to let an agent look and change nothing. The server stays inside that folder, but it can read every note there, and what the agent reads goes to the model you chose. It never deletes or overwrites a note, and never writes a notebook it could not read. Tools and details: [docs/mcp.md](docs/mcp.md).
 
 ## Limits
 

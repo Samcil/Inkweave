@@ -263,5 +263,17 @@ The user: show Inkweave with the rest of Obsidian (graph, tags, Tasks, Calendar,
 - [x] Source mode showed a full-size preview per link in the notebook's index (Obsidian's own embed rule). The index lines are marked and their embeds hidden; Obsidian check red, then green.
 - [x] `scripts/docs-tour.mjs`: eight desktop scenes on Obsidian 1.15.1, 0 console errors; `tutorial.mjs annotate` on the tablet (insert the handout, write, highlight, margin note, link to ECG basics). The tablet was left as found (prefs, side button, recognition, "QA tablet.md").
 - [x] `docs/tour/index.html`: player, equations, workflows by subject, Templates (core, Templater 2.27.0, Inkweave papers), agents (Copilot 4.1.2 + Inkweave's MCP server via `claude mcp add` or a Copilot custom connector), a Notability/Samsung Notes table, a privacy note for clinical work. Browser check at 1280 and 390 px, light and dark: all 9 videos and posters load, no sideways overflow, 0 console errors. Published as a private artifact.
-- [ ] MCP: an agent cannot yet link an ink region to a note (lasso › Link to note); a `link_ink` tool would let it wire handwriting into the graph itself.
+- [x] MCP: an agent can link an ink region to a note (`link_ink`, next section).
 - [ ] The graph video starts on an empty tab for a moment before the graph opens.
+
+### Same day, later: tools for agents, the eraser hint, a home for the docs
+
+The user: fix the commit email and any other issue found, finish the S Pen eraser, give agents whatever tools let them do what the user does by hand, and put the tutorial wherever it fits best.
+
+- [x] Eraser: when a button-held scrub goes still (the button was let go, or the pen paused: the page can't tell), a tag by the ring says "Lift and touch to keep erasing"; after the lift the eraser stays lit until it runs out. Tablet, virtual pen: 10 lines cut, let go, hint after 0.4 s, lift, 10 more cut without the button, then the pen wrote.
+- [x] MCP server: 31 tools (were 10), `--read-only`, instructions to the agent, undo. `docs/mcp.md` lists them and what is left out on purpose (rename and delete, PDF print). `find_ink` groups strokes by a local writing height: letter gaps reach 0.6 of it, word gaps start at 0.95 (measured on the lecture notebook).
+- [x] Bug found by the new Obsidian step: a notebook opened before Obsidian had indexed it (Sync, an agent) stayed as Markdown. `routeLate` in `host/main.ts`.
+- [x] `pen-inject.mjs` refuses points off the screen or in its bottom 50 px: a stroke clamped to the edge switched the tablet to another app.
+- [x] The tutorial and tour live on GitHub Pages (`scripts/site.mjs`, branch `gh-pages`); only the landing page, tutorial and tour are published.
+- [x] `main` (0.5.0) joined into `v1`, keeping `v1`'s files. 0.5.0's offline recogniser for printed letters is not carried over; it stays in the history (`a9cdbdb`).
+- [ ] Real S Pen: let go mid-scrub, lift, touch again at once.
