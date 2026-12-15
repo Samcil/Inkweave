@@ -16,7 +16,9 @@
 // after is ms of hover-out before the next stroke. button holds the side
 // button: "hover" presses it while hovering before the touch (what a person
 // usually does, and what Samsung's Air command catches), "touching" only once
-// the nib is down. hover: true moves the pen over the points without
+// the nib is down; release: i lets it go at point i while the nib stays
+// down (the person relaxing their grip mid-scrub), and press: j presses it
+// again at point j (j > i). hover: true moves the pen over the points without
 // touching (for tooltips and hover tests); with click: true it also taps the
 // side button (down ~150 ms, then up) halfway along, never touching.
 import { execFileSync } from "node:child_process";
@@ -55,7 +57,10 @@ function toDigitizer(dev, x, y) {
 const absInfo = (code, max, min = 0) => ({ code, info: { value: 0, minimum: min, maximum: max, fuzz: 0, flat: 0, resolution: 0 } });
 
 /** Play strokes; returns when the last one is drawn. */
-export function inject(dev, strokes, { msPerPoint = 8, tilt = [-20, 8], name = "Inkweave test stylus" } = {}) {
+// keys: extra key codes to declare. The real S Pen (sec_e-pen) also has a keyboard mapper, so
+// Android raises KEYCODE_STYLUS_BUTTON_PRIMARY for its side button; declaring any key (e.g.
+// ["KEY_PROG1"]) gives the virtual pen one too.
+export function inject(dev, strokes, { msPerPoint = 8, tilt = [-20, 8], name = "Inkweave test stylus", keys = [] } = {}) {
   const lines = [];
   const cmd = (o) => lines.push(JSON.stringify({ id: 1, ...o }));
   cmd({
@@ -67,7 +72,7 @@ export function inject(dev, strokes, { msPerPoint = 8, tilt = [-20, 8], name = "
     bus: "usb",
     configuration: [
       { type: "UI_SET_EVBIT", data: ["EV_KEY", "EV_ABS"] },
-      { type: "UI_SET_KEYBIT", data: ["BTN_TOUCH", "BTN_TOOL_PEN", "BTN_STYLUS"] },
+      { type: "UI_SET_KEYBIT", data: ["BTN_TOUCH", "BTN_TOOL_PEN", "BTN_STYLUS", ...keys] },
       { type: "UI_SET_ABSBIT", data: ["ABS_X", "ABS_Y", "ABS_PRESSURE", "ABS_DISTANCE", "ABS_TILT_X", "ABS_TILT_Y"] },
       { type: "UI_SET_PROPBIT", data: ["INPUT_PROP_DIRECT"] },
     ],
@@ -127,12 +132,14 @@ export function inject(dev, strokes, { msPerPoint = 8, tilt = [-20, 8], name = "
       ev("EV_ABS", "ABS_PRESSURE", Math.max(1, Math.round(p * MAX_P)));
       if (i === 0) ev("EV_ABS", "ABS_DISTANCE", 0, "EV_KEY", "BTN_TOUCH", 1);
       if (i === 1 && s.button === "touching") ev("EV_KEY", "BTN_STYLUS", 1);
+      if (s.button && i === s.release) ev("EV_KEY", "BTN_STYLUS", 0);
+      if (s.button && i === s.press) ev("EV_KEY", "BTN_STYLUS", 1);
       syn();
       flush(q.hold ?? msPerPoint);
     });
     ev("EV_ABS", "ABS_PRESSURE", 0, "EV_KEY", "BTN_TOUCH", 0);
     syn();
-    if (s.button) {
+    if (s.button && (s.release === undefined || (s.press ?? -1) > s.release)) {
       ev("EV_KEY", "BTN_STYLUS", 0);
       syn();
     }

@@ -117,7 +117,9 @@ export function shapeSheet(S, { seed = 11, hold = 900, set = "basic" } = {}) {
     const cx = (i % perRow) * cell + cell / 2, cy = Math.floor(i / perRow) * cell * 0.95 + R * 1.2;
     const drawn = jitter(resample(pts), S * 0.08).map((p) => ({ x: p.x + cx, y: p.y + cy }));
     out.push({ points: drawn, holdEnd: hold, name });
-    const label = text(name, S * 0.6);
+    // Upright hand reads best this small; long names shrink to keep clear of the next cell.
+    const wide = math(name, S * 0.6).w;
+    const label = math(name, S * 0.6 * Math.min(1, (cell * 0.82) / wide));
     for (const l of label.strokes) out.push({ points: l.map((p) => ({ x: p.x + cx - label.w / 2, y: p.y + cy + R * 1.35 })), label: true });
   });
   return { strokes: out, width: perRow * cell, height: Math.ceil(shapes.length / perRow) * cell * 0.95 };

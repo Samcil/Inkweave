@@ -13,7 +13,7 @@
 // ADB overrides the adb path; ADB_SERIAL picks a device when several are attached.
 // Pairing (Wireless debugging) is done by the user in their own terminal:
 // `adb pair <ip:port>` then `adb connect <ip:port>`. Codes never go through here.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
@@ -225,6 +225,12 @@ const RECORDER = () => {
   const extra = ["contextmenu", "pointerover", "pointerleave", "auxclick"];
   const onExtra = (ev) => ev.pointerType !== "touch" && mark(ev);
   for (const t of extra) addEventListener(t, onExtra, { capture: true, passive: true });
+  // A stroke made with the button held reaches the page only as the text catch's selection.
+  const onSelect = () => {
+    const f = getSelection()?.focusNode;
+    if (f?.parentElement?.closest?.(".iw-pen-catch")) note("text catch: the selection follows the nib");
+  };
+  document.addEventListener("selectionchange", onSelect);
   let running = true;
   const tick = (t) => {
     if (r.contact && r.lastFrame) r.gaps.push(t - r.lastFrame);
@@ -236,6 +242,7 @@ const RECORDER = () => {
     running = false;
     for (const t of types) removeEventListener(t, onMove, { capture: true });
     for (const t of extra) removeEventListener(t, onExtra, { capture: true });
+    document.removeEventListener("selectionchange", onSelect);
     r.unwrap?.();
     observer?.disconnect();
   };
@@ -304,11 +311,12 @@ async function side() {
   const { browser, page } = await attach();
   if (!(await page.evaluate(() => !!globalThis.app.workspace.getMostRecentLeaf()?.view?.canvas))) throw new Error("Open a notebook in Obsidian first.");
   await page.evaluate(`(${RECORDER})()`);
+  const kernel = penHardware();
   const steps = [
     ["Hover the pen over an EMPTY part of the page. Press nothing, touch nothing.", 6],
     ["Press and HOLD the side button, nib still in the air. Keep holding.", 6],
     ["Still holding the button: touch an empty part of the page and draw a short line.", 6],
-    ["Let go of the button, keep the nib on the page and keep moving. Then lift.", 6],
+    ["Let go of the button but keep the nib ON the glass, still moving, for about 3 seconds. Then lift.", 8],
     ["Hands off.", 4],
     ["Quick press: press and release the side button in the air. Touch nothing.", 6],
     ["Draw a short line in an empty part.", 6],
@@ -323,12 +331,43 @@ async function side() {
     const r = globalThis.__iwTablet;
     r.stop();
     delete globalThis.__iwTablet;
-    return r.timeline.map((e) => `${String(e.t).padStart(6)} ms  ${e.what}${e.times ? " ×" + e.times : ""}`);
+    return r.timeline;
+  }).then((page) => {
+    // The pen's own reports (kernel time, aligned at the start to within adb's delay).
+    const all = [...page, ...kernel.stop()].sort((a, b) => a.t - b.t);
+    return all.map((e) => `${String(e.t).padStart(6)} ms  ${e.what}${e.times ? " ×" + e.times : ""}`);
   });
   console.log("\n" + timeline.join("\n"));
   mkdirSync("dist", { recursive: true });
   writeFileSync(`dist/tablet-side-${Date.now()}.json`, JSON.stringify(timeline, null, 2));
   await browser.close();
+}
+
+/**
+ * The real pen's button and nib as the kernel reports them (getevent), as
+ * timeline entries: ground truth for what the page did or did not hear.
+ * Times are from now, the same moment the page recorder started.
+ */
+function penHardware() {
+  const start = Date.now();
+  // Samsung names the digitiser sec_e-pen; hall_wacom_* are the magnets of the pen holder.
+  const devices = [...sh("getevent -pl").matchAll(/add device \d+: (\S+)\s*\n\s*name:\s*"([^"]+)"/g)].filter(([, , name]) => !/inkweave|hall/i.test(name));
+  const found = devices.find(([, , name]) => /e-pen/i.test(name)) ?? devices.find(([, , name]) => /stylus|wacom|pen/i.test(name));
+  if (!found) return { stop: () => [{ t: 0, what: "⚙ pen hardware: not found (getevent)" }] };
+  const serial = process.env.ADB_SERIAL ? ["-s", process.env.ADB_SERIAL] : [];
+  const proc = spawn(ADB, [...serial, "shell", "getevent", "-l", found[1]], { stdio: ["ignore", "pipe", "ignore"] });
+  const said = { BTN_STYLUS: ["button pressed", "button let go"], BTN_TOUCH: ["nib touches", "nib lifts"], BTN_TOOL_PEN: ["in range", "out of range"] };
+  const out = [{ t: 0, what: `⚙ pen hardware: ${found[2]} (${found[1]})` }];
+  let rest = "";
+  proc.stdout.on("data", (d) => {
+    const lines = (rest + d).split("\n");
+    rest = lines.pop();
+    for (const l of lines) {
+      const m = l.match(/(BTN_STYLUS|BTN_TOUCH|BTN_TOOL_PEN)\s+(DOWN|UP)/);
+      if (m) out.push({ t: Date.now() - start, what: `⚙ pen hardware: ${said[m[1]][m[2] === "DOWN" ? 0 : 1]}` });
+    }
+  });
+  return { stop: () => (proc.kill(), out) };
 }
 
 async function button() {

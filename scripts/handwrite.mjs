@@ -42,7 +42,8 @@ function glyphBox(font, index, size) {
   const strokes = parse(g.d).map((l) => l.map((p) => ({ x: p.x * k, y: (p.y - 22) * k })));
   let h = 0, d = 0;
   for (const l of strokes) for (const p of l) (h = Math.max(h, -p.y)), (d = Math.max(d, p.y));
-  return { w: Number(g.o) * k, h, d, strokes };
+  // `o` is half the advance: glyphs are drawn in 0..2o (as in src/core/compose.ts).
+  return { w: 2 * Number(g.o) * k, h, d, strokes };
 }
 
 const empty = (w = 0) => ({ w, h: 0, d: 0, strokes: [] });
